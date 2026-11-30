@@ -93,10 +93,13 @@
         const isAlreadyVisible =
             !backdropEl.classList.contains('hidden') &&
             backdropEl.style.display === displayMode &&
-            backdropEl.style.opacity !== '0';
+            backdropEl.style.opacity !== '0' &&
+            backdropEl._uiModalState !== 'closing';
 
         const token = nextToken(backdropEl);
         if (targetCard) nextToken(targetCard);
+        backdropEl._uiModalState = 'open';
+        backdropEl._uiStaggerSelector = opts.staggerSelector || null;
 
         trackTarget(backdropEl);
         if (targetCard) trackTarget(targetCard);
@@ -170,9 +173,14 @@
         const useHiddenClass = opts.useHiddenClass !== false;
         const token = nextToken(backdropEl);
         if (targetCard) nextToken(targetCard);
+        backdropEl._uiModalState = 'closing';
 
         trackTarget(backdropEl);
         if (targetCard) trackTarget(targetCard);
+
+        const staggerNodes = (targetCard && backdropEl._uiStaggerSelector)
+            ? Array.from(targetCard.querySelectorAll(backdropEl._uiStaggerSelector))
+            : [];
 
         const isVisible =
             !backdropEl.classList.contains('hidden') &&
@@ -180,8 +188,10 @@
 
         const finalize = () => {
             if (backdropEl._uiAnimToken !== token) return;
+            backdropEl._uiModalState = 'closed';
             clearInlineMotion(backdropEl);
             if (targetCard) clearInlineMotion(targetCard);
+            staggerNodes.forEach(clearInlineMotion);
             if (useHiddenClass) backdropEl.classList.add('hidden');
             backdropEl.style.display = 'none';
             if (typeof opts.onComplete === 'function') opts.onComplete();
@@ -189,6 +199,12 @@
 
         if (isVisible && canAnime()) {
             anime.remove([backdropEl, targetCard]);
+            if (staggerNodes.length) {
+                staggerNodes.forEach((n) => {
+                    nextToken(n);
+                    anime.remove(n);
+                });
+            }
             if (targetCard) {
                 anime({
                     targets: targetCard,

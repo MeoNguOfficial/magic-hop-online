@@ -121,10 +121,42 @@ window.isPWAInstalled = isPWAInstalled;
 function detectUserDevicePlatform() {
     const ua = (navigator.userAgent || '').toLowerCase();
     const platform = (navigator.platform || '').toLowerCase();
-    if (/android/i.test(ua)) return 'android';
-    if (/iphone|ipad|ipod/i.test(ua) || (platform.includes('mac') && navigator.maxTouchPoints > 1)) return 'ios';
-    if (/mac/i.test(platform) || /macintosh/i.test(ua)) return 'macos';
-    return 'windows';
+    const uaData = navigator.userAgentData;
+    const uaPlatform = (uaData && uaData.platform ? String(uaData.platform) : '').toLowerCase();
+    const isUaMobile = !!(uaData && uaData.mobile === true);
+
+    if (/android/i.test(ua) || uaPlatform === 'android') return 'android';
+    if (/iphone|ipad|ipod/i.test(ua) || uaPlatform === 'ios' || ((platform.includes('mac') || uaPlatform === 'macos') && (navigator.maxTouchPoints || 0) > 1)) return 'ios';
+    if (isUaMobile || /mobile|tablet|webos|blackberry|iemobile|opera mini|silk|kindle/i.test(ua)) {
+        return /mac/i.test(platform) ? 'ios' : 'android';
+    }
+    const isCoarseTouch = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches && (navigator.maxTouchPoints || 0) > 0;
+    if (isCoarseTouch && Math.min(window.innerWidth || 9999, (window.screen && window.screen.width) || 9999) <= 1024) {
+        return /mac/i.test(platform) ? 'ios' : 'android';
+    }
+    if (uaPlatform === 'macos' || /mac/i.test(platform) || /macintosh/i.test(ua)) return 'macos';
+    if (uaPlatform === 'windows' || /win/i.test(platform) || /windows/i.test(ua)) return 'windows';
+    return 'web';
+}
+
+function handlePWAAction(e) {
+    if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    if (isStandalone) {
+        return;
+    }
+    closeDownloadAppModal();
+    if (isPWAInstalled()) {
+        try {
+            window.open(window.location.origin + window.location.pathname, '_blank');
+        } catch (err) {}
+        showPWAInstalledPromptGuide();
+    } else {
+        showPWAInstallGuide();
+    }
 }
 
 /**
@@ -137,78 +169,118 @@ function updateHeroPlatformCard() {
     const heroBtn = document.getElementById('hero-action-btn');
     const rowPC = document.getElementById('row-opt-pc');
     const rowAPK = document.getElementById('row-opt-apk');
+    const rowPWA = document.getElementById('row-opt-pwa');
 
-    const downloadText = (typeof t === 'function' ? t('download_btn_download') : null) || 'TẢI VỀ';
-    const pcTitle = (typeof t === 'function' ? t('download_opt_pc_title') : null) || 'PC Windows (.exe)';
-    const pcDesc = (typeof t === 'function' ? t('download_opt_pc_desc') : null) || 'Bản độc lập, tối ưu đồ họa, hỗ trợ 144Hz+. · v1.1.0 · < 4 MB';
-    const apkTitle = (typeof t === 'function' ? t('download_opt_apk_title') : null) || 'Android (APK)';
-    const apkDesc = (typeof t === 'function' ? t('download_opt_apk_desc') : null) || 'Bản độc lập, cảm ứng siêu nhạy. · v1.1.0 · < 16 MB';
+    const trOr = (key, fallback) => (typeof t === 'function' ? t(key) : null) || fallback;
+    const defaultReleaseUrl = 'https://github.com/MeoNguOfficial/magic-hop-online/releases/latest';
+    const heroCtaClass = 'w-full block py-2.5 sm:py-3 bg-cyan-400 hover:bg-cyan-300 active:scale-[0.98] text-slate-950 font-orbitron font-black text-xs sm:text-sm uppercase tracking-widest rounded-xl text-center shadow-[0_0_18px_rgba(6,182,212,0.35)] transition-all cursor-pointer whitespace-nowrap';
 
-    if (dev === 'android') {
-        if (heroTitle) {
-            heroTitle.textContent = apkTitle;
-            heroTitle.setAttribute('data-i18n', 'download_opt_apk_title');
+    const platformConfigs = {
+        android: {
+            mode: 'android',
+            titleKey: 'download_opt_apk_title',
+            titleFallback: 'Android (APK)',
+            descKey: 'download_opt_apk_desc',
+            descFallback: 'Bản độc lập, cảm ứng siêu nhạy. · v1.1.0 · < 16 MB',
+            href: window._cachedApkDownloadUrl || defaultReleaseUrl,
+            hideRow: rowAPK
+        },
+        windows: {
+            mode: 'windows',
+            titleKey: 'download_opt_pc_title',
+            titleFallback: 'PC Windows (.exe)',
+            descKey: 'download_opt_pc_desc',
+            descFallback: 'Bản độc lập, tối ưu đồ họa, hỗ trợ 144Hz+. · v1.1.0 · < 4 MB',
+            href: window._cachedPcDownloadUrl || defaultReleaseUrl,
+            hideRow: rowPC
+        },
+        pwa: {
+            mode: 'pwa',
+            titleKey: 'download_opt_pwa_title',
+            titleFallback: 'Trình duyệt (PWA)',
+            descKey: 'download_opt_pwa_desc',
+            descFallback: 'Cài trực tiếp, mở tức thì, chơi được khi offline.',
+            href: '#',
+            isPwa: true,
+            hideRow: rowPWA
         }
-        if (heroDesc) {
-            heroDesc.textContent = apkDesc;
-            heroDesc.setAttribute('data-i18n', 'download_opt_apk_desc');
-        }
-        if (heroBtn) {
-            heroBtn.textContent = downloadText;
-            heroBtn.setAttribute('data-i18n', 'download_btn_download');
-            heroBtn.href = window._cachedApkDownloadUrl || 'https://github.com/MeoNguOfficial/magic-hop-online/releases/latest';
-        }
-        if (rowAPK) rowAPK.classList.add('hidden');
-        if (rowPC) rowPC.classList.remove('hidden');
-    } else {
-        if (heroTitle) {
-            heroTitle.textContent = pcTitle;
-            heroTitle.setAttribute('data-i18n', 'download_opt_pc_title');
-        }
-        if (heroDesc) {
-            heroDesc.textContent = pcDesc;
-            heroDesc.setAttribute('data-i18n', 'download_opt_pc_desc');
-        }
-        if (heroBtn) {
-            heroBtn.textContent = downloadText;
-            heroBtn.setAttribute('data-i18n', 'download_btn_download');
-            heroBtn.href = window._cachedPcDownloadUrl || 'https://github.com/MeoNguOfficial/magic-hop-online/releases/latest';
-        }
-        if (rowPC) rowPC.classList.add('hidden');
-        if (rowAPK) rowAPK.classList.remove('hidden');
+    };
+
+    const cfg = platformConfigs[dev] || platformConfigs.pwa;
+
+    if (heroTitle) {
+        heroTitle.textContent = trOr(cfg.titleKey, cfg.titleFallback);
+        heroTitle.setAttribute('data-i18n', cfg.titleKey);
     }
+    if (heroDesc) {
+        heroDesc.textContent = trOr(cfg.descKey, cfg.descFallback);
+        heroDesc.setAttribute('data-i18n', cfg.descKey);
+    }
+    if (heroBtn) {
+        heroBtn.dataset.heroMode = cfg.mode;
+        heroBtn.className = heroCtaClass;
+        heroBtn.href = cfg.href;
+        if (cfg.isPwa) {
+            heroBtn.removeAttribute('target');
+            heroBtn.onclick = handlePWAAction;
+        } else {
+            heroBtn.textContent = trOr('download_btn_download', 'TẢI VỀ');
+            heroBtn.setAttribute('data-i18n', 'download_btn_download');
+            heroBtn.setAttribute('target', '_blank');
+            heroBtn.onclick = null;
+        }
+    }
+
+    [rowAPK, rowPC, rowPWA].forEach((row) => {
+        if (!row) return;
+        row.classList.toggle('hidden', row === cfg.hideRow);
+    });
 }
 window.updateHeroPlatformCard = updateHeroPlatformCard;
+
+function applyPWAButtonState(btn, state, fullWidth) {
+    if (!btn) return;
+    const labelMap = {
+        running: { key: 'download_btn_running', fallback: 'ĐANG CHẠY' },
+        open: { key: 'download_btn_open', fallback: 'MỞ APP' },
+        install: { key: 'download_btn_install', fallback: 'CÀI ĐẶT' }
+    };
+    const styleMap = fullWidth ? {
+        running: 'w-full block py-2.5 sm:py-3 border border-emerald-500/50 bg-emerald-950/40 text-emerald-400 font-orbitron font-black text-xs sm:text-sm uppercase tracking-widest rounded-xl text-center cursor-default whitespace-nowrap',
+        open: 'w-full block py-2.5 sm:py-3 bg-cyan-400 hover:bg-cyan-300 active:scale-[0.98] text-slate-950 font-orbitron font-black text-xs sm:text-sm uppercase tracking-widest rounded-xl text-center shadow-[0_0_18px_rgba(6,182,212,0.35)] transition-all cursor-pointer whitespace-nowrap',
+        install: 'w-full block py-2.5 sm:py-3 bg-cyan-400 hover:bg-cyan-300 active:scale-[0.98] text-slate-950 font-orbitron font-black text-xs sm:text-sm uppercase tracking-widest rounded-xl text-center shadow-[0_0_18px_rgba(6,182,212,0.35)] transition-all cursor-pointer whitespace-nowrap'
+    } : {
+        running: 'shrink-0 px-4 py-2 border border-emerald-500/50 bg-emerald-950/40 text-emerald-400 font-orbitron font-bold text-xs uppercase rounded-lg cursor-default whitespace-nowrap',
+        open: 'shrink-0 px-4 py-2 border border-cyan-400/80 bg-cyan-500/20 text-cyan-300 font-orbitron font-bold text-xs uppercase rounded-lg transition-all active:scale-95 cursor-pointer whitespace-nowrap shadow-[0_0_10px_rgba(6,182,212,0.25)]',
+        install: 'shrink-0 px-4 py-2 border border-cyan-500/60 hover:bg-cyan-500/15 text-cyan-400 font-orbitron font-bold text-xs uppercase rounded-lg transition-all active:scale-95 cursor-pointer whitespace-nowrap'
+    };
+
+    const meta = labelMap[state] || labelMap.install;
+    btn.textContent = (typeof t === 'function' ? t(meta.key) : null) || meta.fallback;
+    btn.setAttribute('data-i18n', meta.key);
+    btn.className = styleMap[state] || styleMap.install;
+}
 
 /**
  * Cập nhật trạng thái hiển thị của tùy chọn PWA trong modal tải ứng dụng
  */
 function checkPWAInstallationStatus() {
     const pwaBtn = document.getElementById('download-opt-pwa');
+    const heroBtn = document.getElementById('hero-action-btn');
     const desc = document.getElementById('pwa-desc-text');
-    if (!pwaBtn) return;
+    const isHeroPwa = !!(heroBtn && heroBtn.dataset.heroMode === 'pwa');
+    if (!pwaBtn && !isHeroPwa) return;
 
     const isInstalled = isPWAInstalled();
     const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    const state = isStandalone ? 'running' : (isInstalled ? 'open' : 'install');
 
-    const runningText = (typeof t === 'function' ? t('download_btn_running') : null) || 'ĐANG CHẠY';
-    const openText = (typeof t === 'function' ? t('download_btn_open') : null) || 'MỞ APP';
-    const installText = (typeof t === 'function' ? t('download_btn_install') : null) || 'CÀI ĐẶT';
-
-    if (isStandalone) {
-        if (desc) desc.textContent = (typeof t === 'function' ? t('download_opt_pwa_desc') : 'Cài trực tiếp, mở tức thì, chơi được khi offline.');
-        pwaBtn.textContent = runningText;
-        pwaBtn.setAttribute('data-i18n', 'download_btn_running');
-        pwaBtn.className = 'shrink-0 px-4 py-2 border border-emerald-500/50 bg-emerald-950/40 text-emerald-400 font-orbitron font-bold text-xs uppercase rounded-lg cursor-default whitespace-nowrap';
-    } else if (isInstalled) {
-        pwaBtn.textContent = openText;
-        pwaBtn.setAttribute('data-i18n', 'download_btn_open');
-        pwaBtn.className = 'shrink-0 px-4 py-2 border border-cyan-400/80 bg-cyan-500/20 text-cyan-300 font-orbitron font-bold text-xs uppercase rounded-lg transition-all active:scale-95 cursor-pointer whitespace-nowrap shadow-[0_0_10px_rgba(6,182,212,0.25)]';
-    } else {
-        pwaBtn.textContent = installText;
-        pwaBtn.setAttribute('data-i18n', 'download_btn_install');
-        pwaBtn.className = 'shrink-0 px-4 py-2 border border-cyan-500/60 hover:bg-cyan-500/15 text-cyan-400 font-orbitron font-bold text-xs uppercase rounded-lg transition-all active:scale-95 cursor-pointer whitespace-nowrap';
+    if (isStandalone && desc) {
+        desc.textContent = (typeof t === 'function' ? t('download_opt_pwa_desc') : 'Cài trực tiếp, mở tức thì, chơi được khi offline.');
     }
+
+    if (pwaBtn) applyPWAButtonState(pwaBtn, state, false);
+    if (isHeroPwa) applyPWAButtonState(heroBtn, state, true);
 }
 window.checkPWAInstallationStatus = checkPWAInstallationStatus;
 
@@ -263,15 +335,15 @@ function showDownloadAppModal() {
         return;
     }
 
-    if (typeof updateHeroPlatformCard === 'function') updateHeroPlatformCard();
-    if (typeof fetchLatestDownloadLinks === 'function') fetchLatestDownloadLinks();
-    if (typeof checkPWAInstallationStatus === 'function') checkPWAInstallationStatus();
     if (typeof applyTranslations === 'function') applyTranslations();
+    if (typeof updateHeroPlatformCard === 'function') updateHeroPlatformCard();
+    if (typeof checkPWAInstallationStatus === 'function') checkPWAInstallationStatus();
+    if (typeof fetchLatestDownloadLinks === 'function') fetchLatestDownloadLinks();
 
     if (window.UIAnimator && typeof window.UIAnimator.showModal === 'function') {
         modal.classList.add('flex');
         window.UIAnimator.showModal(modal, modal.firstElementChild, {
-            staggerSelector: '#download-hero-card, [id^="row-opt-"]',
+            staggerSelector: '#download-hero-card, [id^="row-opt-"]:not(.hidden)',
             staggerStep: 32,
             staggerStart: 70
         });
@@ -282,6 +354,7 @@ function showDownloadAppModal() {
     }
 }
 window.showDownloadAppModal = showDownloadAppModal;
+window.openDownloadAppModal = showDownloadAppModal;
 
 function closeDownloadAppModal() {
     const modal = document.getElementById('download-app-modal');
@@ -346,10 +419,20 @@ async function fetchLatestDownloadLinks() {
     try {
         const data = await fetchRemoteVersionData();
         if (data && data.downloads) {
+            if (data.downloads.pc) window._cachedPcDownloadUrl = data.downloads.pc;
+            if (data.downloads.apk) window._cachedApkDownloadUrl = data.downloads.apk;
             const pcBtn = document.getElementById('download-opt-pc');
             const apkBtn = document.getElementById('download-opt-apk');
+            const heroBtn = document.getElementById('hero-action-btn');
             if (pcBtn && data.downloads.pc) pcBtn.href = data.downloads.pc;
             if (apkBtn && data.downloads.apk) apkBtn.href = data.downloads.apk;
+            if (heroBtn) {
+                if (heroBtn.dataset.heroMode === 'android' && data.downloads.apk) {
+                    heroBtn.href = data.downloads.apk;
+                } else if (heroBtn.dataset.heroMode === 'windows' && data.downloads.pc) {
+                    heroBtn.href = data.downloads.pc;
+                }
+            }
         }
     } catch { }
 }
@@ -928,21 +1011,7 @@ function initPwaInstallerUI() {
 
     const pwaBtn = document.getElementById('download-opt-pwa');
     if (pwaBtn) {
-        pwaBtn.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            closeDownloadAppModal();
-            if (isPWAInstalled()) {
-                try {
-                    window.open(window.location.origin + window.location.pathname, '_blank');
-                } catch (err) {}
-                showPWAInstalledPromptGuide();
-            } else if (window.globalDeferredPrompt) {
-                showPWAInstallGuide();
-            } else {
-                showPWAInstallGuide();
-            }
-        };
+        pwaBtn.onclick = handlePWAAction;
     }
 
     const modal = document.getElementById('download-app-modal');
