@@ -72,6 +72,21 @@ window.GameEffectsManager = {
     sprayDummyScale: null,
     sprayDummyMatrix: null,
 
+    // --- 6. HIỆU ỨNG BÓNG BAY CHIẾN THẮNG (VICTORY ORB TRAIL) ---
+    victoryTrailMesh: null,
+    victoryTrailPool: [],
+    activeVictoryTrail: [],
+    MAX_VICTORY_TRAIL: 36,
+    victoryLastOrbTime: -1,
+    cachedVictoryOrbTexture: null,
+    victoryDummyMatrix: null,
+    victoryDummyScale: null,
+    victoryDummyPos: null,
+    victoryColorHot: null,
+    victoryColorMid: null,
+    victoryColorTail: null,
+    victoryTempColor: null,
+
     init: function (scene) {
         if (!scene) return;
         this.scene = scene;
@@ -89,10 +104,19 @@ window.GameEffectsManager = {
         this.sprayDummyScale = new THREE.Vector3();
         this.sprayDummyMatrix = new THREE.Matrix4();
 
+        this.victoryDummyMatrix = new THREE.Matrix4();
+        this.victoryDummyScale = new THREE.Vector3();
+        this.victoryDummyPos = new THREE.Vector3();
+        this.victoryColorHot = new THREE.Color(0xfff08a);
+        this.victoryColorMid = new THREE.Color(0xff9214);
+        this.victoryColorTail = new THREE.Color(0xff4200);
+        this.victoryTempColor = new THREE.Color();
+
         this.initGeometries();
         this.initBoundaryFlames();
         this.initBallTrail();
         this.initDashGlide();
+        this.initVictoryEffects();
         this.prewarmShockwaves();
     },
 
@@ -1732,6 +1756,153 @@ window.GameEffectsManager = {
         }
     },
 
+    // --- 6. HIỆU ỨNG BÓNG BAY CHIẾN THẮNG (VICTORY ORB TRAIL) ---
+    createVictoryOrbTexture: function () {
+        if (this.cachedVictoryOrbTexture) return this.cachedVictoryOrbTexture;
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const c = size / 2;
+        const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
+        grad.addColorStop(0.0, 'rgba(255, 255, 240, 1.0)');
+        grad.addColorStop(0.28, 'rgba(255, 224, 102, 0.96)');
+        grad.addColorStop(0.54, 'rgba(255, 138, 20, 0.58)');
+        grad.addColorStop(0.80, 'rgba(255, 72, 0, 0.18)');
+        grad.addColorStop(1.0, 'rgba(255, 40, 0, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        this.cachedVictoryOrbTexture = tex;
+        return tex;
+    },
+
+    initVictoryEffects: function () {
+        if (!this.scene) return;
+
+        if (this.victoryTrailPool.length === 0) {
+            for (let i = 0; i < this.MAX_VICTORY_TRAIL; i++) {
+                this.victoryTrailPool.push({ x: 0, y: 0, z: 0, life: 0, maxLife: 1.0, baseScale: 1.0 });
+            }
+        }
+        this.activeVictoryTrail.length = 0;
+        this.victoryLastOrbTime = -1;
+
+        if (!this.victoryTrailMesh) {
+            const geo = new THREE.PlaneGeometry(1, 1);
+            const mat = new THREE.MeshBasicMaterial({
+                map: this.createVictoryOrbTexture(),
+                color: 0xffffff,
+                transparent: true,
+                opacity: 1.0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                fog: false
+            });
+            this.victoryTrailMesh = new THREE.InstancedMesh(geo, mat, this.MAX_VICTORY_TRAIL);
+            this.victoryTrailMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            this.victoryTrailMesh.frustumCulled = false;
+            this.victoryTrailMesh.renderOrder = 20;
+            this.victoryTrailMesh.count = 0;
+            this.victoryTrailMesh.visible = false;
+            const c = new THREE.Color(0xffffff);
+            for (let i = 0; i < this.MAX_VICTORY_TRAIL; i++) {
+                this.trailDummyMatrix.makeScale(0, 0, 0);
+                this.victoryTrailMesh.setMatrixAt(i, this.trailDummyMatrix);
+                this.victoryTrailMesh.setColorAt(i, c);
+            }
+            this.victoryTrailMesh.instanceMatrix.needsUpdate = true;
+            if (this.victoryTrailMesh.instanceColor) this.victoryTrailMesh.instanceColor.needsUpdate = true;
+            this.scene.add(this.victoryTrailMesh);
+        }
+    },
+
+    startVictoryFlight: function () {
+        this.stopVictoryFlight();
+        this.victoryLastOrbTime = -1;
+    },
+
+    updateVictoryFlight: function (delta, elapsed, duration, ball, camera) {
+        if (!this.victoryTrailMesh || !ball || !camera) return;
+
+        const p = Math.max(0, Math.min(1, elapsed / Math.max(0.01, duration)));
+
+        // Spawn các hạt ánh sáng tròn vàng-cam đều đặn dọc theo quỹ đạo cong của bóng
+        const spawnInterval = 0.045;
+        if (p < 0.94 && (this.victoryLastOrbTime < 0 || (elapsed - this.victoryLastOrbTime) >= spawnInterval)) {
+            this.victoryLastOrbTime = elapsed;
+            if (this.victoryTrailPool.length > 0) {
+                const orb = this.victoryTrailPool.pop();
+                orb.x = ball.position.x;
+                orb.y = ball.position.y;
+                orb.z = ball.position.z;
+                orb.maxLife = 1.15;
+                orb.life = orb.maxLife;
+                orb.baseScale = 1.4;
+                this.activeVictoryTrail.push(orb);
+            }
+        }
+
+        // Cập nhật vị trí, kích thước và dải màu vàng sáng -> cam rực -> đỏ hổ phách
+        const list = this.activeVictoryTrail;
+        for (let i = list.length - 1; i >= 0; i--) {
+            const orb = list[i];
+            orb.life -= delta;
+            if (orb.life <= 0) {
+                this.victoryTrailPool.push(orb);
+                const last = list.pop();
+                if (i < list.length) list[i] = last;
+            }
+        }
+
+        const count = list.length;
+        const mArray = this.victoryTrailMesh.instanceMatrix.array;
+        const camQuat = camera.quaternion;
+        const globalFade = p > 0.90 ? Math.max(0, 1 - (p - 0.90) / 0.10) : 1.0;
+
+        for (let i = 0; i < count; i++) {
+            const orb = list[i];
+            const ratio = Math.max(0, Math.min(1, orb.life / orb.maxLife));
+            const s = orb.baseScale * (0.32 + 0.68 * Math.pow(ratio, 0.65)) * (0.4 + 0.6 * globalFade);
+
+            this.victoryDummyPos.set(orb.x, orb.y, orb.z);
+            this.victoryDummyScale.set(s, s, s);
+            this.victoryDummyMatrix.compose(this.victoryDummyPos, camQuat, this.victoryDummyScale);
+            this.victoryDummyMatrix.toArray(mArray, i << 4);
+
+            if (ratio >= 0.5) {
+                this.victoryTempColor.copy(this.victoryColorMid).lerp(this.victoryColorHot, (ratio - 0.5) * 2.0);
+            } else {
+                this.victoryTempColor.copy(this.victoryColorTail).lerp(this.victoryColorMid, ratio * 2.0);
+            }
+            if (globalFade < 1.0) {
+                this.victoryTempColor.multiplyScalar(globalFade);
+            }
+            this.victoryTrailMesh.setColorAt(i, this.victoryTempColor);
+        }
+
+        this.victoryTrailMesh.count = count;
+        this.victoryTrailMesh.visible = count > 0;
+        if (count > 0) {
+            this.victoryTrailMesh.instanceMatrix.needsUpdate = true;
+            if (this.victoryTrailMesh.instanceColor) this.victoryTrailMesh.instanceColor.needsUpdate = true;
+        }
+    },
+
+    stopVictoryFlight: function () {
+        while (this.activeVictoryTrail.length > 0) {
+            this.victoryTrailPool.push(this.activeVictoryTrail.pop());
+        }
+        this.victoryLastOrbTime = -1;
+        if (this.victoryTrailMesh) {
+            this.victoryTrailMesh.count = 0;
+            this.victoryTrailMesh.visible = false;
+        }
+    },
+
     stopDashGlide: function () {
         if (this.dashGlideWakeMesh) {
             this.dashGlideWakeMesh.visible = false;
@@ -1802,6 +1973,12 @@ window.GameEffectsManager = {
                 }
             }
         }
+        // 6. Victory Trail
+        for (let i = 0; i < this.activeVictoryTrail.length; i++) {
+            if (this.activeVictoryTrail[i]) {
+                this.activeVictoryTrail[i].z += offsetZ;
+            }
+        }
     },
 
     reset: function () {
@@ -1835,6 +2012,7 @@ window.GameEffectsManager = {
 
         this.initBallTrail();
         this.stopDashGlide();
+        this.stopVictoryFlight();
         this.resetBoundaryBurstParticles();
         this.syncBoundaryParticleVisibility();
     }

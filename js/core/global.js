@@ -513,6 +513,11 @@ let victoryTimeElapsed = 0;
 let ballVictoryVelocityY = 0;
 let ballVictoryGravity = -25;
 let victoryCameraDecay = 1.0;
+let victoryStartBallX = 0;
+let victoryStartBallY = 0.95;
+let victoryStartBallZ = 0;
+let victoryStartCamX = 0;
+let victoryStartCamZ = 13.2;
 // Vận tốc camera cho SmoothDamp (ease-in-out / quán tính)
 let camVelX = 0, camVelY = 0, camVelZ = 0;
 let fallVelocityY = 0, fallVelocityZ = 0, fallVelocityX = 0;

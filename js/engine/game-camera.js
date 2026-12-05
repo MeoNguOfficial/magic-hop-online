@@ -23,23 +23,25 @@ window.GameCameraManager = {
     update: function (delta, ball, gameStarted, isVictoryTransition, victoryCameraDecay = 1.0) {
         if (!this.camera || !ball || !gameStarted) return;
 
+        const isVic = !!isVictoryTransition;
         const targetCamZ = ball.position.z + 13.2;
         const targetCamY = 6.8;
         const sideLimit = 4.5;
-        const targetCamX = Math.max(-sideLimit, Math.min(sideLimit, ball.position.x));
+        let targetCamX = Math.max(-sideLimit, Math.min(sideLimit, ball.position.x));
 
-        if (typeof isVictoryTransition !== 'undefined' && isVictoryTransition) {
-            // Trong hiệu ứng kết thúc chiến thắng: Giảm dần độ bám đuôi để bóng bay vút xa dần
-            const decayFactor = victoryCameraDecay || 1.0;
-            const smoothTimeZ = 0.333 / Math.max(0.01, decayFactor);
-            const dtZ = Math.min(delta, 0.1);
-            const omegaZ = 2.0 / Math.max(0.05, smoothTimeZ);
-            const xZ = omegaZ * dtZ;
-            const expZ = 1.0 / (1.0 + xZ + 0.48 * xZ * xZ + 0.235 * xZ * xZ * xZ);
-            const deltaZ = this.camera.position.z - targetCamZ;
-            const tempVZ = (this.camVelZ + omegaZ * deltaZ) * dtZ;
-            this.camVelZ = (this.camVelZ - omegaZ * tempVZ) * expZ;
-            this.camera.position.z = targetCamZ + (deltaZ + tempVZ) * expZ;
+        if (isVic) {
+            // Trong hiệu ứng bóng bay chiến thắng: neo camera gần điểm cất cánh (trượt nhẹ về trước)
+            // và căn giữa trục X về 0 để bóng bay vút xa về phía chân trời như trong video
+            const duration = 1.85;
+            const elapsed = (typeof victoryTimeElapsed !== 'undefined') ? victoryTimeElapsed : 0;
+            const p = Math.max(0, Math.min(1, elapsed / duration));
+            const easeOut = 1 - Math.pow(1 - p, 3);
+            const anchorZ = (typeof victoryStartCamZ !== 'undefined') ? victoryStartCamZ : (this.camera.position.z);
+            const desiredZ = anchorZ - 4.5 * easeOut;
+            const lerpZ = 1 - Math.exp(-4.5 * Math.min(delta, 0.1));
+            this.camera.position.z += (desiredZ - this.camera.position.z) * lerpZ;
+            this.camVelZ = 0;
+            targetCamX = 0;
         } else {
             // Trong khi chơi: Khóa cự ly cố định trên trục Z (+13.2 so với bóng)
             this.camera.position.z = targetCamZ;
@@ -51,7 +53,7 @@ window.GameCameraManager = {
         this.camVelY = 0;
 
         // Trục X: Giữ độ mượt (SmoothDamp) khi bóng di chuyển ngang
-        const smoothTimeX = 0.5;
+        const smoothTimeX = isVic ? 0.35 : 0.5;
         const dtX = Math.min(delta, 0.1);
         const omegaX = 2.0 / smoothTimeX;
         const xX = omegaX * dtX;
@@ -62,11 +64,13 @@ window.GameCameraManager = {
         this.camera.position.x = targetCamX + (deltaX + tempVX) * expX;
 
         // Hướng nhìn của camera luôn ổn định theo cự ly cố định phía trước (0 Allocation)
+        const lookY = isVic ? 2.0 : 1.6;
+        const lookZ = isVic ? (this.camera.position.z - 24) : (this.camera.position.z - 20);
         if (this.lookTarget) {
-            this.lookTarget.set(this.camera.position.x, 1.6, this.camera.position.z - 20);
+            this.lookTarget.set(this.camera.position.x, lookY, lookZ);
             this.camera.lookAt(this.lookTarget);
         } else {
-            this.camera.lookAt(this.camera.position.x, 1.6, this.camera.position.z - 20);
+            this.camera.lookAt(this.camera.position.x, lookY, lookZ);
         }
     },
 

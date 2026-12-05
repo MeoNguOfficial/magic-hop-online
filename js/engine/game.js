@@ -607,13 +607,26 @@ function clearDashState() {
     }
 }
 
+const VICTORY_FLIGHT_DURATION = 1.85;
+
 function startVictoryTransition() {
     if (isVictoryTransition) return;
     releaseGameplayPointerLock();
     isVictoryTransition = true;
     victoryTimeElapsed = 0;
     victoryCameraDecay = 1.0;
-    ballVictoryVelocityY = 32; // Khởi động nhảy cao
+    ballVictoryVelocityY = 32;
+
+    victoryStartBallX = (typeof ball !== 'undefined' && ball) ? ball.position.x : 0;
+    victoryStartBallY = (typeof ball !== 'undefined' && ball) ? ball.position.y : (typeof minFloor !== 'undefined' ? minFloor : 0.95);
+    victoryStartBallZ = (typeof ball !== 'undefined' && ball) ? ball.position.z : 0;
+    victoryStartCamX = (typeof camera !== 'undefined' && camera) ? camera.position.x : 0;
+    victoryStartCamZ = (typeof camera !== 'undefined' && camera) ? camera.position.z : (victoryStartBallZ + 13.2);
+
+    if (typeof GameEffectsManager !== 'undefined' && typeof GameEffectsManager.startVictoryFlight === 'function') {
+        GameEffectsManager.startVictoryFlight(ball, camera);
+    }
+
     if (typeof starCollectAudio !== 'undefined' && starCollectAudio) {
         starCollectAudio.currentTime = 0;
         starCollectAudio.play().catch(() => { });
@@ -621,7 +634,14 @@ function startVictoryTransition() {
         newBestAudio.currentTime = 0;
         newBestAudio.play().catch(() => { });
     }
-    if (typeof fadeOutGameAudio === 'function') fadeOutGameAudio(1.2);
+
+    // Khi hoàn thành Warm-up (Normal Mode), giữ nguyên nhạc bài hát tiếp tục phát hết 1 lần trong lúc bóng bay (không lặp lại)
+    if (typeof audio !== 'undefined' && audio) {
+        audio.loop = false;
+        if (audio.paused && !audio.ended) {
+            audio.play().catch(() => { });
+        }
+    }
 }
 
 // --- BẮT ĐẦU ROUND MỚI KHI HẠ CÁNH LÊN TILE ROUND-START (dùng cho cả gạch thường và Dash) ---
@@ -1545,6 +1565,9 @@ function prewarmAllGpuShaders(renderer, scene, camera) {
             if (window.GameEffectsManager.dashSprayMesh) {
                 window.GameEffectsManager.dashSprayMesh.visible = true;
             }
+            if (window.GameEffectsManager.victoryTrailMesh) {
+                window.GameEffectsManager.victoryTrailMesh.visible = true;
+            }
         }
 
         // Đảm bảo ballGlowLight và ballGlowMesh luôn active để Three.js tạo sẵn pipeline NUM_POINT_LIGHTS = 1
@@ -1590,6 +1613,7 @@ function prewarmAllGpuShaders(renderer, scene, camera) {
             }
             if (window.GameEffectsManager.dashGlideWakeMesh) window.GameEffectsManager.dashGlideWakeMesh.visible = false;
             if (window.GameEffectsManager.dashSprayMesh) window.GameEffectsManager.dashSprayMesh.visible = false;
+            if (window.GameEffectsManager.victoryTrailMesh) window.GameEffectsManager.victoryTrailMesh.visible = false;
         }
         console.log('[GPU Prewarm] Toàn bộ Shaders và Vật liệu đã được biên dịch sẵn trên GPU.');
     } catch (err) {
@@ -3715,8 +3739,11 @@ function animate(rafTime) {
             if (typeof GameEffectsManager.updateBoundaryParticles === 'function') {
                 GameEffectsManager.updateBoundaryParticles(delta, gameSpeed, camera);
             }
-            GameEffectsManager.updateBallTrail(delta, nowTime, isPlaying, isFalling, ball);
-            GameEffectsManager.updateDashGlide(delta, isPlaying && !isFalling && isDashing, ball, dashTargetTile);
+            GameEffectsManager.updateBallTrail(delta, nowTime, isPlaying && !isVictoryTransition, isFalling, ball);
+            if (isVictoryTransition && typeof GameEffectsManager.updateVictoryFlight === 'function') {
+                GameEffectsManager.updateVictoryFlight(delta, victoryTimeElapsed, VICTORY_FLIGHT_DURATION, ball, camera);
+            }
+            GameEffectsManager.updateDashGlide(delta, isPlaying && !isFalling && !isVictoryTransition && isDashing, ball, dashTargetTile);
         }
 
         // --- CẬP NHẬT BỤI KHÔNG GIAN (SPACE DUST) ---
@@ -3729,7 +3756,7 @@ function animate(rafTime) {
                 dustSpeedMult *= (typeof audio !== 'undefined' && audio) ? Math.max(0, audio.playbackRate) : 0.05;
             } else if (typeof isVictoryTransition !== 'undefined' && isVictoryTransition) {
                 const elapsed = typeof victoryTimeElapsed !== 'undefined' ? victoryTimeElapsed : 0;
-                dustSpeedMult *= Math.max(0, 1.0 - (elapsed / 2.0)); // Giảm dần về 0
+                dustSpeedMult *= Math.max(0, 1.0 - (elapsed / VICTORY_FLIGHT_DURATION)); // Giảm dần về 0
             }
 
             const moveZ = baseDustSpeed * dustSpeedMult * delta;
@@ -3762,19 +3789,28 @@ function animate(rafTime) {
         if (isVictoryTransition) {
             victoryTimeElapsed += delta;
 
-            const progress = Math.min(1.0, victoryTimeElapsed / 2.0);
-            const targetCeiling = 5.5; // Chiều cao trần nhảy tối đa như lúc chơi bình thường
+            const progress = Math.min(1.0, victoryTimeElapsed / VICTORY_FLIGHT_DURATION);
+            const xEase = 1.0 - Math.pow(1.0 - Math.min(1.0, progress * 1.45), 3);
+            const zEase = 1.0 - Math.pow(1.0 - progress, 1.4);
+            const yEase = 1.0 - Math.pow(1.0 - progress, 3);
 
-            // Bay xa và cao dần lên trần max theo đồ thị hình sin mượt mà, không bị rơi đột ngột
-            ball.position.y = minFloor + Math.sin(progress * Math.PI / 2) * targetCeiling;
+            // Quỹ đạo bóng bay cong vút về tâm chân trời (giống video hoàn thành level)
+            const flyDistance = 95.0;
+            const prevZ = ball.position.z;
+            ball.position.x = victoryStartBallX * (1.0 - xEase);
+            ball.position.z = victoryStartBallZ - flyDistance * zEase;
+            ball.position.y = victoryStartBallY + (2.2 - victoryStartBallY) * yEase + Math.sin(progress * Math.PI) * 6.0;
 
-            const flySpeedZ = baseBallVelocityZ * 1.5; // Bay vút nhanh về phía trước
-            ball.position.z += flySpeedZ * delta;
+            // Cuối chặng bay thu nhỏ nhẹ để hòa mượt vào màn hình hoàn thành
+            const endScale = progress > 0.86 ? Math.max(0.45, 1.0 - ((progress - 0.86) / 0.14) * 0.55) : 1.0;
+            ball.scale.set(endScale, endScale, endScale);
+            if (ballRadius) {
+                ball.rotation.x -= Math.abs(ball.position.z - prevZ) / ballRadius;
+            }
 
-            // Giảm dần độ bám đuôi camera trục Z
-            victoryCameraDecay = Math.max(0.0, victoryCameraDecay - delta * 0.85);
+            victoryCameraDecay = Math.max(0.0, 1.0 - progress);
 
-            if (victoryTimeElapsed >= 2.0) {
+            if (victoryTimeElapsed >= VICTORY_FLIGHT_DURATION) {
                 isVictoryTransition = false;
                 gameVictory();
             }
@@ -4333,7 +4369,7 @@ function animate(rafTime) {
             }
         }
 
-        if (!isFalling) {
+        if (!isFalling && !isVictoryTransition) {
             const isAutoBypass = window.AutoplayManager ? window.AutoplayManager.shouldBypassInput() : false;
             if (isAutoBypass || (typeof rawInputEnabled !== 'undefined' && rawInputEnabled)) {
                 ball.position.x = ballTargetX; // Chuyển động thẳng đều 1:1 theo thời gian (Linear), chuẩn xác và không bị trễ/ảo bởi lerp
@@ -4357,7 +4393,20 @@ function animate(rafTime) {
             let targetGlowOpacity = 0;
             let targetGlowIntensity = 0;
 
-            if (typeof ballGlowEnabled !== 'undefined' && ballGlowEnabled && comboCount >= 6 && !isInEndingTransition) {
+            if (typeof isVictoryTransition !== 'undefined' && isVictoryTransition) {
+                const vp = Math.min(1.0, (typeof victoryTimeElapsed !== 'undefined' ? victoryTimeElapsed : 0) / VICTORY_FLIGHT_DURATION);
+                const glowColor = 0xffe57a;
+                if (ballGlowMesh.material && ballGlowMesh.material.color && ballGlowMesh.material.color.getHex() !== glowColor) {
+                    ballGlowMesh.material.color.setHex(glowColor);
+                }
+                if (ballGlowLight.color.getHex() !== glowColor) {
+                    ballGlowLight.color.setHex(glowColor);
+                }
+                const fadeTail = vp > 0.78 ? Math.max(0, 1.0 - (vp - 0.78) / 0.22) : 1.0;
+                targetGlowOpacity = 0.42 * fadeTail;
+                targetGlowIntensity = 1.0 * fadeTail;
+                ballGlowMesh.scale.set(1.08, 1.08, 1.08);
+            } else if (typeof ballGlowEnabled !== 'undefined' && ballGlowEnabled && comboCount >= 6 && !isInEndingTransition) {
                 const time = _worldAnimTime;
                 let glowColor = comboCount >= 15 ? 0xff00ff : (comboCount >= 8 ? 0xffaa00 : 0xffff00);
                 if (ballGlowMesh.material && ballGlowMesh.material.color && ballGlowMesh.material.color.getHex() !== glowColor) {
@@ -4644,6 +4693,92 @@ function resetFailAudioEffect(options = {}) {
     }
 }
 
+const VICTORY_COMPLETE_AUDIO_DURATION = 0.6;
+let _victoryAudioEffectRaf = 0;
+let _victoryAudioEffectActive = false;
+
+function stopVictoryCompleteAudioEffect() {
+    _victoryAudioEffectActive = false;
+    if (_victoryAudioEffectRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(_victoryAudioEffectRaf);
+    }
+    _victoryAudioEffectRaf = 0;
+}
+
+function playVictoryResultBgm() {
+    let gameOverAudioToPlay = typeof gameOverRoundAudio !== 'undefined' ? gameOverRoundAudio : null;
+    if (!gameOverAudioToPlay) return;
+
+    if (gameOverAudioToPlay.fadeTimeout) clearTimeout(gameOverAudioToPlay.fadeTimeout);
+    if (gameOverAudioToPlay.fadeInterval) clearInterval(gameOverAudioToPlay.fadeInterval);
+
+    if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+    if (typeof useAudioContextFallback !== 'undefined' && useAudioContextFallback) {
+        gameOverAudioToPlay.volume = (typeof isMfxGameOverMuted !== 'undefined' && isMfxGameOverMuted) ? 0 : (typeof mfxGameOverVolume !== 'undefined' ? mfxGameOverVolume : 0.8);
+    } else if (typeof mfxGameOverGainNode !== 'undefined' && mfxGameOverGainNode && typeof audioCtx !== 'undefined' && audioCtx) {
+        const now = audioCtx.currentTime;
+        mfxGameOverGainNode.gain.cancelScheduledValues(now);
+        const targetVol = (typeof isMfxGameOverMuted !== 'undefined' && isMfxGameOverMuted) ? 0 : (typeof mfxGameOverVolume !== 'undefined' ? mfxGameOverVolume : 0.8);
+        mfxGameOverGainNode.gain.setValueAtTime(targetVol, now);
+    }
+    gameOverAudioToPlay.currentTime = 0;
+    gameOverAudioToPlay.play().catch(() => { });
+}
+
+function startVictoryCompleteAudioEffect(durationSeconds = VICTORY_COMPLETE_AUDIO_DURATION, onComplete = null) {
+    stopVictoryCompleteAudioEffect();
+
+    const hasPlayingSong = !!(typeof audio !== 'undefined' && audio && audio.src && !audio.paused);
+    if (!hasPlayingSong) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+    }
+
+    const duration = Math.max(0.1, Number(durationSeconds) || VICTORY_COMPLETE_AUDIO_DURATION);
+    initialFailSpeed = audio.playbackRate || 1.0;
+
+    if (typeof beginFailAudioTransition === 'function') {
+        beginFailAudioTransition(duration, initialFailSpeed);
+    } else {
+        const keepPitch = typeof preservePitchEnabled !== 'undefined' && !!preservePitchEnabled;
+        if (!keepPitch) {
+            audio.preservesPitch = false;
+            audio.mozPreservesPitch = false;
+            audio.webkitPreservesPitch = false;
+        }
+    }
+
+    _victoryAudioEffectActive = true;
+    const startTime = performance.now();
+
+    const step = (now) => {
+        if (!_victoryAudioEffectActive) return;
+        const elapsed = (now - startTime) / 1000;
+        const ratio = Math.max(0.0, 1.0 - Math.min(1.0, elapsed / duration));
+        updateFailAudioEffect(ratio);
+
+        if (elapsed >= duration) {
+            _victoryAudioEffectActive = false;
+            _victoryAudioEffectRaf = 0;
+            resetFailAudioEffect({ zeroGain: true, restorePitchFlag: true, restoreVolume: true });
+            if (typeof audio !== 'undefined' && audio) {
+                if (!audio.paused) audio.pause();
+                audio.loop = false;
+                audio.currentTime = 0;
+                audio.playbackRate = 1.0;
+            }
+            if (typeof onComplete === 'function') onComplete();
+            return;
+        }
+
+        _victoryAudioEffectRaf = requestAnimationFrame(step);
+    };
+
+    _victoryAudioEffectRaf = requestAnimationFrame(step);
+}
+
 // --- GAME VICTORY ---
 async function gameVictory() {
     releaseGameplayPointerLock();
@@ -4683,11 +4818,21 @@ async function gameVictory() {
     totalTilesJumped = 0;
     clearPerfectComboUI();
 
-    resetFailAudioEffect({ zeroGain: true, restorePitchFlag: true, restoreVolume: true });
-    if (audio) {
-        audio.pause();
-        audio.currentTime = 0;
-        audio.playbackRate = 1.0;
+    const hadMainSongPlaying = !!(typeof audio !== 'undefined' && audio && audio.src && !audio.paused);
+    if (hadMainSongPlaying) {
+        // Chỉ chạy hiệu ứng Game Over cho nhạc khi màn hình Mode Completed xuất hiện (nhanh hơn: 0.6s)
+        startVictoryCompleteAudioEffect(VICTORY_COMPLETE_AUDIO_DURATION, playVictoryResultBgm);
+    } else {
+        resetFailAudioEffect({ zeroGain: true, restorePitchFlag: true, restoreVolume: true });
+        if (audio) {
+            audio.pause();
+            audio.loop = false;
+            audio.currentTime = 0;
+            audio.playbackRate = 1.0;
+        }
+    }
+    if (typeof ball !== 'undefined' && ball) {
+        ball.scale.set(1, 1, 1);
     }
 
     let tileIdx = tiles.length;
@@ -4866,25 +5011,9 @@ async function gameVictory() {
     // Hiển thị điểm cao UI với hiệu ứng loading dự phòng nếu backend chậm
     renderBestScoreUI(selectedSongIndex);
 
-    // Phát nhạc nền kết quả (Endless Result BGM) khi hoàn thành
-    let gameOverAudioToPlay = typeof gameOverRoundAudio !== 'undefined' ? gameOverRoundAudio : null;
-    if (gameOverAudioToPlay) {
-        if (gameOverAudioToPlay.fadeTimeout) clearTimeout(gameOverAudioToPlay.fadeTimeout);
-        if (gameOverAudioToPlay.fadeInterval) clearInterval(gameOverAudioToPlay.fadeInterval);
-
-        if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume();
-        }
-        if (typeof useAudioContextFallback !== 'undefined' && useAudioContextFallback) {
-            gameOverAudioToPlay.volume = (typeof isMfxGameOverMuted !== 'undefined' && isMfxGameOverMuted) ? 0 : (typeof mfxGameOverVolume !== 'undefined' ? mfxGameOverVolume : 0.8);
-        } else if (typeof mfxGameOverGainNode !== 'undefined' && mfxGameOverGainNode && typeof audioCtx !== 'undefined' && audioCtx) {
-            const now = audioCtx.currentTime;
-            mfxGameOverGainNode.gain.cancelScheduledValues(now);
-            const targetVol = (typeof isMfxGameOverMuted !== 'undefined' && isMfxGameOverMuted) ? 0 : (typeof mfxGameOverVolume !== 'undefined' ? mfxGameOverVolume : 0.8);
-            mfxGameOverGainNode.gain.setValueAtTime(targetVol, now);
-        }
-        gameOverAudioToPlay.currentTime = 0;
-        gameOverAudioToPlay.play().catch(() => { });
+    // Nếu bài hát chính không còn đang phát, phát ngay nhạc nền kết quả (ngược lại sẽ phát sau khi hiệu ứng 0.6s kết thúc)
+    if (!hadMainSongPlaying) {
+        playVictoryResultBgm();
     }
 
     // Callback khi chạy điểm xong -> lưu kết quả & kích hoạt Anime hiện nút bấm
@@ -5329,11 +5458,21 @@ async function gameOver() {
     totalTilesJumped = 0;
     clearPerfectComboUI();
 
-    resetFailAudioEffect({ zeroGain: true, restorePitchFlag: true, restoreVolume: true });
-    if (audio) {
-        audio.pause();
-        audio.currentTime = 0;
-        audio.playbackRate = 1.0;
+    const hadMainSongPlaying = !!(typeof audio !== 'undefined' && audio && audio.src && !audio.paused);
+    if (hadMainSongPlaying) {
+        // Chỉ chạy hiệu ứng Game Over cho nhạc khi màn hình Mode Completed xuất hiện (nhanh hơn: 0.6s)
+        startVictoryCompleteAudioEffect(VICTORY_COMPLETE_AUDIO_DURATION, playVictoryResultBgm);
+    } else {
+        resetFailAudioEffect({ zeroGain: true, restorePitchFlag: true, restoreVolume: true });
+        if (audio) {
+            audio.pause();
+            audio.loop = false;
+            audio.currentTime = 0;
+            audio.playbackRate = 1.0;
+        }
+    }
+    if (typeof ball !== 'undefined' && ball) {
+        ball.scale.set(1, 1, 1);
     }
 
     if (roundGainNode) {
@@ -5844,9 +5983,11 @@ function resetGameScene() {
     }
     updateBackgroundStyle();
 
+    stopVictoryCompleteAudioEffect();
     resetFailAudioEffect({ zeroGain: true, restorePitchFlag: true, restoreVolume: true });
     if (audio) {
         audio.pause();
+        audio.loop = false;
         audio.currentTime = 0;
         audio.playbackRate = 1.0;
         audio.preservesPitch = typeof preservePitchEnabled !== 'undefined' ? preservePitchEnabled : false;
@@ -6180,6 +6321,7 @@ async function handleIntro() {
 }
 
 function startGame() {
+    stopVictoryCompleteAudioEffect();
     if (typeof selectedSongIndex !== 'undefined' && selectedSongIndex !== null) {
         getBestScore(selectedSongIndex).catch(() => { });
     }
@@ -6432,8 +6574,12 @@ function returnToMenu() {
         if (startScreenWindow) startScreenWindow.style.transform = '';
     }
 
+    stopVictoryCompleteAudioEffect();
     resetFailAudioEffect({ zeroGain: true, restorePitchFlag: true, restoreVolume: true });
-    if (audio && typeof audio.pause === 'function') audio.pause();
+    if (audio) {
+        audio.loop = false;
+        if (typeof audio.pause === 'function') audio.pause();
+    }
 
     const finalizeReturn = () => {
         changeSong(selectedSongIndex, false);
