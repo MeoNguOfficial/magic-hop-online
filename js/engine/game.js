@@ -644,6 +644,20 @@ function startVictoryTransition() {
     }
 }
 
+function triggerTileBounce(tile) {
+    if (!tile || !tile.userData || typeof tileBounceEnabled === 'undefined' || !tileBounceEnabled) return;
+    const isDynamicBounce = typeof dynamicBounceSpeedEnabled !== 'undefined' && dynamicBounceSpeedEnabled;
+    const activeSpeed = typeof gameSpeed !== 'undefined' ? Math.max(1.0, gameSpeed) : 1.0;
+    const bounceIntensity = isDynamicBounce
+        ? 1.0 + Math.log1p(activeSpeed - 1.0) * 0.10
+        : 1.0;
+    tile.userData.b = 1.0;
+    tile.userData.bounceIntensity = bounceIntensity;
+    tile.userData.bounceY = 0;
+    tile.userData.springVelocityY = 0;
+    tile.userData.springY = 0;
+}
+
 // --- BẮT ĐẦU ROUND MỚI KHI HẠ CÁNH LÊN TILE ROUND-START (dùng cho cả gạch thường và Dash) ---
 function applyRoundStartLanding(tile) {
     if (!tile || !tile.userData || !tile.userData.isRoundStart) return;
@@ -3397,13 +3411,15 @@ function animate(rafTime) {
         const camZForCulling = typeof camera !== 'undefined' && camera ? camera.position.z : (typeof ball !== 'undefined' && ball ? ball.position.z + 10 : 0);
 
         // Cơ chế Block Bouncy dựa trên Tiles Hop – Remake (Half-sine impulse: -Math.sin(b * Math.PI) * amplitude)
-        // b đếm ngược từ 1.0 về 0 với tốc độ decay (cố định hoặc tỉ lệ thuận theo nhịp độ game nếu dynamic bounce speed được bật)
-        const baseDecay = 9.0; // Tăng tốc độ hồi nảy bouncy block (từ 5.5 lên 9.0 để nhún nhanh và nảy dứt khoát hơn)
+        // Cố định ở tốc độ 1x (baseDecay = 9.0), khi gameSpeed > 1x tăng tỉ lệ dịu không giới hạn trần 3x
+        const baseDecay = 9.0;
         const isDynamicBounce = typeof dynamicBounceSpeedEnabled !== 'undefined' && dynamicBounceSpeedEnabled;
-        const bounceDecaySpeed = isDynamicBounce
-            ? baseDecay * (typeof gameSpeed !== 'undefined' ? Math.max(1.0, Math.min(gameSpeed, 3.0)) : 1.0)
-            : baseDecay;
-        const baseBounceAmplitude = 0.52; // Tăng độ lún của bouncy block xuống 1 tí (từ 0.38 lên 0.52 world units)
+        const activeBounceSpeed = typeof gameSpeed !== 'undefined' ? Math.max(1.0, gameSpeed) : 1.0;
+        const bounceSpeedRatio = isDynamicBounce
+            ? Math.sqrt(activeBounceSpeed)
+            : (1.0 + Math.sqrt(activeBounceSpeed - 1.0) * 0.35);
+        const bounceDecaySpeed = baseDecay * bounceSpeedRatio;
+        const baseBounceAmplitude = 0.52;
         const scaleLerpSpeed = Math.min(1.0, 10 * delta);
 
         // Hoist các biến invariant ra khỏi vòng lặp tiles để triệt tiêu điểm nghẽn
@@ -4091,20 +4107,7 @@ function animate(rafTime) {
                             }
 
                             const landedTile = tiles[currentTileIndex + 1];
-                            if (landedTile && landedTile.userData) {
-                                if (tileBounceEnabled) {
-                                    // Tăng cường độ nhún nhẹ theo gameSpeed nếu dynamicBounceSpeedEnabled được bật, còn lại giữ 1.0 cố định
-                                    const isDynamicBounce = typeof dynamicBounceSpeedEnabled !== 'undefined' && dynamicBounceSpeedEnabled;
-                                    const bounceIntensity = (isDynamicBounce && typeof gameSpeed !== 'undefined')
-                                        ? 1.0 + (Math.max(1.0, Math.min(gameSpeed, 3.0)) - 1.0) * 0.15
-                                        : 1.0;
-                                    landedTile.userData.b = 1.0;
-                                    landedTile.userData.bounceIntensity = bounceIntensity;
-                                    landedTile.userData.bounceY = 0;
-                                    landedTile.userData.springVelocityY = 0;
-                                    landedTile.userData.springY = 0;
-                                }
-                            }
+                            triggerTileBounce(landedTile);
                             jumpStartRawZ = landedTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix') ? landedTile.userData.targetZ : landedTile.position.z;
                             const driftRatio = diffX / (tileWidth * activeScale / 2);
                             let shockwaveScale = 1.0;
@@ -4273,17 +4276,7 @@ function animate(rafTime) {
                         lastDisplayedPerfectHUD = comboCount;
                     }
 
-                    if (tileBounceEnabled) {
-                        const isDynamicBounce = typeof dynamicBounceSpeedEnabled !== 'undefined' && dynamicBounceSpeedEnabled;
-                        const bounceIntensity = (isDynamicBounce && typeof gameSpeed !== 'undefined')
-                            ? 1.0 + (Math.max(1.0, Math.min(gameSpeed, 3.0)) - 1.0) * 0.15
-                            : 1.0;
-                        targetTile.userData.b = 1.0;
-                        targetTile.userData.bounceIntensity = bounceIntensity;
-                        targetTile.userData.bounceY = 0;
-                        targetTile.userData.springVelocityY = 0;
-                        targetTile.userData.springY = 0;
-                    }
+                    triggerTileBounce(targetTile);
 
                     // Zero-velocity stutter fix: Dùng vị trí bóng lúc chạm (P_impact) thay vì tâm gạch
                     jumpStartRawZ = ball.position.z;
