@@ -4,6 +4,11 @@
 
 // --- HELPERS HÌNH HỌC ---
 
+// --- ĐỘ BO GÓC CỦA BLOCK (nhỏ hơn = góc vuông hơn; 0.8 cũ -> 0.12 mới) ---
+// Chỉ cần sửa 1 chỗ này, mọi block (thường / dash / fake / moving) đều ăn theo.
+window.TILE_CORNER_RADIUS = (typeof window.TILE_CORNER_RADIUS === 'number') ? window.TILE_CORNER_RADIUS : 0.12;
+
+
 // Vẽ đường viền bo góc phẳng để dùng làm Shape cho Extrude và Shockwave
 function createRoundedRectShape(width, height, radius) {
     const shape = new THREE.Shape();
@@ -436,7 +441,7 @@ function prewarmLabelSprites(maxRound = 12) {
                     createRoundLabel(r);
                 }
             }
-        }).catch(() => {});
+        }).catch(() => { });
     }
 }
 window.prewarmLabelSprites = prewarmLabelSprites;
@@ -659,7 +664,7 @@ function getTileFromPool(forceNew = false) {
         const detailScale = typeof tileDetailScale !== 'undefined' ? tileDetailScale : 1.0;
 
         if (!cachedTileGeo) {
-            const tileShape = createRoundedRectShape(tileWidth, tileLength, 0.8);
+            const tileShape = createRoundedRectShape(tileWidth, tileLength, window.TILE_CORNER_RADIUS);
             let baseCurve = 12;
             if (currentGraphicsQuality === 'simple') baseCurve = 1;
             else if (currentGraphicsQuality === 'hd') baseCurve = 6;
@@ -712,11 +717,12 @@ function getTileFromPool(forceNew = false) {
 
         const surfaceZ = currentTileThickness / 2;
 
-        // Tạo viền
+        // Tạo viền (giữ nguyên bán kính bo góc khớp thân gạch, không cộng thêm borderThickness / 2)
         if (!cachedBorderGeo) {
             const borderThickness = 0.25;
-            const shape = createRoundedRectShape(tileWidth + borderThickness, tileLength + borderThickness, 0.8 + borderThickness / 2);
-            const hole = createRoundedRectShape(tileWidth - borderThickness, tileLength - borderThickness, Math.max(0, 0.8 - borderThickness / 2));
+            const cornerR = window.TILE_CORNER_RADIUS;
+            const shape = createRoundedRectShape(tileWidth + borderThickness, tileLength + borderThickness, cornerR);
+            const hole = createRoundedRectShape(tileWidth - borderThickness, tileLength - borderThickness, Math.max(0, cornerR - borderThickness * 0.5));
             shape.holes.push(hole);
             let baseCurve = currentGraphicsQuality === 'simple' ? 1 : (currentGraphicsQuality === 'hd' ? 6 : (currentGraphicsQuality === 'fhd' ? 12 : (currentGraphicsQuality === 'qhd' ? 18 : 24)));
             cachedBorderGeo = new THREE.ShapeGeometry(shape, Math.max(1, Math.round(baseCurve * detailScale)));
@@ -763,7 +769,7 @@ function getTileFromPool(forceNew = false) {
         initGlowMaterials();
         const glowHeight = getCurrentGlowHeight();
         if (!cachedGlowGeo) {
-            const tileShape = createRoundedRectShape(tileWidth, tileLength, 0.8);
+            const tileShape = createRoundedRectShape(tileWidth, tileLength, window.TILE_CORNER_RADIUS);
             let baseCurve = currentGraphicsQuality === 'simple' ? 1 : (currentGraphicsQuality === 'hd' ? 6 : (currentGraphicsQuality === 'fhd' ? 12 : (currentGraphicsQuality === 'qhd' ? 18 : 24)));
             const glowExtrudeSettings = {
                 depth: glowHeight,
