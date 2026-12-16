@@ -675,5 +675,6 @@
   "aa_badge_msaa_native": "MSAA {samples}",
   "aa_badge_msaa_live": "MSAA {samples} LIVE",
   "aa_badge_ultra": "MSAA {samples} + FXAA",
-  "aa_badge_perf": "HIỆU SUẤT · TẮT"
+  "aa_badge_perf": "HIỆU SUẤT · TẮT",
+  "graphics_restart_note": "Lưu ý:</span> Một số cài đặt đồ họa (như Tile detail hoặc Chất lượng đồ họa) để áp dụng đầy đủ cần khởi động lại game."
 }

@@ -675,5 +675,6 @@
   "aa_badge_msaa_native": "MSAA {samples}",
   "aa_badge_msaa_live": "MSAA {samples} LIVE",
   "aa_badge_ultra": "MSAA {samples} + FXAA",
-  "aa_badge_perf": "PERF MODE · OFF"
+  "aa_badge_perf": "PERF MODE · OFF",
+  "graphics_restart_note": "Note: Some graphics settings (like Tile detail or Graphics quality) require restarting the game to apply fully."
 }
