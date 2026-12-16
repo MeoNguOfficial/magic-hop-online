@@ -200,7 +200,7 @@ let currentGraphicsQuality = localStorage.getItem('graphicsQuality') || 'fhd';
 let rawAPI = 'webgl';
 let graphicsAPI = 'webgl';
 window.isWebGPUCache = false;
-try { localStorage.removeItem('graphicsAPI'); } catch (_) {}
+try { localStorage.removeItem('graphicsAPI'); } catch (_) { }
 let preferDiscreteGpu = JSON.parse(localStorage.getItem('preferDiscreteGpu')) !== false;
 let isRelativePC = JSON.parse(localStorage.getItem('isRelativePC')) === true;
 let rawInputEnabled = JSON.parse(localStorage.getItem('rawInputEnabled')) === true;
@@ -441,7 +441,7 @@ function applyRefreshRateBound(detectedHz) {
     try {
         localStorage.setItem('detectedRefreshRate', String(detectedHz));
         localStorage.setItem('detectedRefreshRateAlgoV2', '1');
-    } catch (e) {}
+    } catch (e) { }
 
     const modeSelect = document.getElementById('fps-sync-mode-select');
     const rateMap = {
@@ -836,7 +836,7 @@ function detectActiveGPU() {
             if (!rawGpuName) {
                 try {
                     rawGpuName = gl.getParameter(0x9246) || ""; // Mã UNMASKED_RENDERER_WEBGL trực tiếp
-                } catch (_) {}
+                } catch (_) { }
             }
             if (!rawGpuName) {
                 rawGpuName = gl.getParameter(gl.RENDERER) || "";
@@ -901,7 +901,7 @@ function updateAntiAliasingStatusUI() {
             if (typeof translations !== 'undefined' && translations && translations[currentLang] && translations[currentLang][key]) {
                 return translations[currentLang][key];
             }
-        } catch (e) {}
+        } catch (e) { }
         return fallback;
     };
 
@@ -1116,7 +1116,7 @@ let isBreakBlockMuted = localStorage.getItem('isBreakBlockMuted') === 'true';
 let currentTileThickness = 0.1;
 let currentBevelEnabled = true;
 let currentBevelThickness = 0.05;
-let currentBevelSize = 0.05;
+let currentBevelSize = 0.025;
 let currentBevelSegments = 2;
 let surfaceY = 0.2; // Sẽ được cập nhật trong applySettings
 let minFloor = 0.95; // Sẽ được cập nhật trong applySettings
@@ -1493,28 +1493,28 @@ function applySettings() {
         currentTileThickness = 0.15;
         currentBevelEnabled = true;
         currentBevelThickness = 0.03;
-        currentBevelSize = 0.03;
+        currentBevelSize = 0.015;
         currentBevelSegments = 1;
         currentGlowHeight = 0.75;
     } else if (currentGraphicsQuality === 'fhd') {
         currentTileThickness = 0.2;
         currentBevelEnabled = true;
         currentBevelThickness = 0.05;
-        currentBevelSize = 0.05;
+        currentBevelSize = 0.025;
         currentBevelSegments = 2;
         currentGlowHeight = 1.5;
     } else if (currentGraphicsQuality === 'qhd') {
         currentTileThickness = 0.25;
         currentBevelEnabled = true;
         currentBevelThickness = 0.07;
-        currentBevelSize = 0.07;
+        currentBevelSize = 0.035;
         currentBevelSegments = 3;
         currentGlowHeight = 1.75;
     } else if (currentGraphicsQuality === 'uhd') {
         currentTileThickness = 0.3;
         currentBevelEnabled = true;
         currentBevelThickness = 0.1;
-        currentBevelSize = 0.1;
+        currentBevelSize = 0.05;
         currentBevelSegments = 4;
         currentGlowHeight = 2.0;
     }
@@ -1570,7 +1570,7 @@ function applySettings() {
 
         // Re-calculate geometry nếu game.js đã load helper
         if (typeof createRoundedRectShape === 'function') {
-            const tileShape = createRoundedRectShape(tileWidth, tileLength, 0.8);
+            const tileShape = createRoundedRectShape(tileWidth, tileLength, window.TILE_CORNER_RADIUS);
 
             let baseCurve = 12;
             if (currentGraphicsQuality === 'simple') baseCurve = 1;
@@ -1594,9 +1594,9 @@ function applySettings() {
             cachedTileGeo.center();
 
             if (typeof cachedBorderGeo !== 'undefined') {
-                const borderThickness = 0.25;
-                const borderShape = createRoundedRectShape(tileWidth + borderThickness, tileLength + borderThickness, 0.8 + borderThickness / 2);
-                const borderHole = createRoundedRectShape(tileWidth - borderThickness, tileLength - borderThickness, Math.max(0, 0.8 - borderThickness / 2));
+                const borderThickness = 0.15;
+                const borderShape = createRoundedRectShape(tileWidth + borderThickness, tileLength + borderThickness, window.TILE_CORNER_RADIUS);
+                const borderHole = createRoundedRectShape(tileWidth - borderThickness, tileLength - borderThickness, Math.max(0, window.TILE_CORNER_RADIUS - borderThickness * 0.5));
                 borderShape.holes.push(borderHole);
 
                 cachedBorderGeo = new THREE.ShapeGeometry(borderShape, Math.max(1, Math.round(baseCurve * detailScale)));
@@ -1612,7 +1612,7 @@ function applySettings() {
                     cachedGlowGeo = null;
                 }
                 const glowHeight = getCurrentGlowHeight();
-                const tileShape = createRoundedRectShape(tileWidth, tileLength, 0.8);
+                const tileShape = createRoundedRectShape(tileWidth, tileLength, window.TILE_CORNER_RADIUS);
                 let baseCurve = currentGraphicsQuality === 'simple' ? 1 : (currentGraphicsQuality === 'hd' ? 6 : (currentGraphicsQuality === 'fhd' ? 12 : (currentGraphicsQuality === 'qhd' ? 18 : 24)));
                 const glowExtrudeSettings = {
                     depth: glowHeight,
@@ -2076,18 +2076,18 @@ function applySettings() {
     if (typeof window.adjustTabsKerning === 'function') {
         window.adjustTabsKerning();
     }
-    
+
     if (typeof window.checkAndLockHeavyEnvironments === 'function') {
         window.checkAndLockHeavyEnvironments();
     }
 }
 
-window.checkAndLockHeavyEnvironments = function() {
+window.checkAndLockHeavyEnvironments = function () {
     const isLocked = performanceModeEnabled || currentGraphicsQuality === 'simple';
-    
+
     const cityOpt = document.querySelector('label[data-environment="city"]');
     const riceOpt = document.querySelector('label[data-environment="ricefield"]');
-    
+
     [cityOpt, riceOpt].forEach(card => {
         if (!card) return;
         if (isLocked) {
@@ -2111,11 +2111,11 @@ window.checkAndLockHeavyEnvironments = function() {
                 selectedEnvironment = 'void';
             }
             localStorage.setItem('selectedEnvironment', 'void');
-            
+
             if (typeof window.updateEnvironment === 'function') {
                 window.updateEnvironment();
             }
-            
+
             const voidRadio = document.querySelector('input[name="selected-environment"][value="void"]');
             if (voidRadio) {
                 voidRadio.checked = true;
@@ -2837,13 +2837,13 @@ document.addEventListener('DOMContentLoaded', () => {
                             if (typeof showCyberModal === 'function') {
                                 const successMsg = typeof t === 'function' ? t('msg_reset_local_highscores_success') : '✅ Đã xóa toàn bộ kỷ lục cục bộ thành công!';
                                 let msg = typeof t === 'function' && t('msg_record_deleted') ? t('msg_record_deleted').replace('{count}', keysToRemove.length + 1) : `(Đã xóa ${keysToRemove.length + 1} mục dữ liệu)`;
-                    showCyberModal({ message: `${successMsg}\n${msg}`, type: 'info' });
+                                showCyberModal({ message: `${successMsg}\n${msg}`, type: 'info' });
                             }
                         } catch (err) {
                             console.error('[Settings] Lỗi xóa kỷ lục:', err);
                             if (typeof showCyberModal === 'function') {
                                 let errText = typeof t === 'function' && t('msg_record_delete_err') ? t('msg_record_delete_err').replace('{err}', err.message) : `❌ Không thể xóa kỷ lục: ${err.message}`;
-                showCyberModal({ message: errText, type: 'info' });
+                                showCyberModal({ message: errText, type: 'info' });
                             }
                         }
                     }
@@ -3711,6 +3711,3 @@ if (document.readyState === 'loading') {
 } else {
     initAllFloatingScrollbars();
 }
-
-
-

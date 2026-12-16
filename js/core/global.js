@@ -537,8 +537,8 @@ let initialFailSpeed = 1.0;
 let lastTileZ = 0;
 const tileSpacingMin = 14;
 const tileSpacingMax = 32;
-const tileWidth = 4.3;
-const tileLength = 4.3;
+const tileWidth = 4.5;
+const tileLength = 4.5;
 
 const ballRadius = 0.75;
 
@@ -2811,4 +2811,3 @@ window.onAndroidNativeFocus = function () {
         window.dispatchEvent(new Event('focus'));
     } catch (e) {}
 };
-

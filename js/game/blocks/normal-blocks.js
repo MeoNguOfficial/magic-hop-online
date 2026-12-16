@@ -4,9 +4,9 @@
 
 // --- HELPERS HÌNH HỌC ---
 
-// --- ĐỘ BO GÓC CỦA BLOCK (nhỏ hơn = góc vuông hơn; 0.8 cũ -> 0.12 mới) ---
+// --- ĐỘ BO GÓC CỦA BLOCK (nhỏ hơn = góc vuông hơn; 0.8 cũ -> 0.45 mới) ---
 // Chỉ cần sửa 1 chỗ này, mọi block (thường / dash / fake / moving) đều ăn theo.
-window.TILE_CORNER_RADIUS = (typeof window.TILE_CORNER_RADIUS === 'number') ? window.TILE_CORNER_RADIUS : 0.12;
+window.TILE_CORNER_RADIUS = (typeof window.TILE_CORNER_RADIUS === 'number') ? window.TILE_CORNER_RADIUS : 0.45;
 
 
 // Vẽ đường viền bo góc phẳng để dùng làm Shape cho Extrude và Shockwave
@@ -719,7 +719,7 @@ function getTileFromPool(forceNew = false) {
 
         // Tạo viền (giữ nguyên bán kính bo góc khớp thân gạch, không cộng thêm borderThickness / 2)
         if (!cachedBorderGeo) {
-            const borderThickness = 0.25;
+            const borderThickness = 0.15;
             const cornerR = window.TILE_CORNER_RADIUS;
             const shape = createRoundedRectShape(tileWidth + borderThickness, tileLength + borderThickness, cornerR);
             const hole = createRoundedRectShape(tileWidth - borderThickness, tileLength - borderThickness, Math.max(0, cornerR - borderThickness * 0.5));

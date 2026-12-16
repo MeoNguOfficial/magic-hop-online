@@ -183,7 +183,7 @@ window.DashBlocksManager = {
             return this.geoCache.get(key);
         }
 
-        const cornerR = (window.TILE_CORNER_RADIUS !== undefined ? window.TILE_CORNER_RADIUS : 0.12);
+        const cornerR = (window.TILE_CORNER_RADIUS !== undefined ? window.TILE_CORNER_RADIUS : 0.45);
         const tileShape = this.createRoundedRectShape(tileWidth, roundedLength, cornerR);
 
         let baseCurve = 12;
@@ -209,8 +209,8 @@ window.DashBlocksManager = {
         const tileGeo = new THREE.ExtrudeGeometry(tileShape, extrudeSettings);
         tileGeo.center();
 
-        // Border Geometry: Viền chuẩn đều 0.25 trên mọi cạnh, giữ nguyên độ bo góc khớp thân gạch
-        const borderThickness = 0.25;
+        // Border Geometry: Viền chuẩn đều 0.15 trên mọi cạnh, giữ nguyên độ bo góc khớp thân gạch
+        const borderThickness = 0.15;
         const borderShape = this.createRoundedRectShape(tileWidth + borderThickness, roundedLength + borderThickness, cornerR);
         const borderHole = this.createRoundedRectShape(tileWidth - borderThickness, roundedLength - borderThickness, Math.max(0, cornerR - borderThickness * 0.5));
         borderShape.holes.push(borderHole);
@@ -227,7 +227,7 @@ window.DashBlocksManager = {
         glowGeo.center();
 
         // Shockwave Ring Geometry: Vòng sóng xung kích theo đúng hình dáng dải gạch
-        const swBorderThickness = 0.22;
+        const swBorderThickness = 0.13;
         const swShape = this.createRoundedRectShape(tileWidth + swBorderThickness, roundedLength + swBorderThickness, cornerR);
         const swHole = this.createRoundedRectShape(tileWidth - swBorderThickness, roundedLength - swBorderThickness, Math.max(0, cornerR - swBorderThickness * 0.5));
         swShape.holes.push(swHole);
@@ -344,7 +344,7 @@ window.DashBlocksManager = {
             }
         }
 
-        // Tỉ lệ đồng nhất (Uniform Scale) - giữ nguyên góc bo tròn (TILE_CORNER_RADIUS) và độ dày viền 0.25 tuyệt đối
+        // Tỉ lệ đồng nhất (Uniform Scale) - giữ nguyên góc bo tròn (TILE_CORNER_RADIUS) và độ dày viền 0.15 tuyệt đối
         tile.scale.set(finalScale, finalScale, 1);
         tile.rotation.set(-Math.PI / 2, 0, dashInfo.angleZ || 0);
 

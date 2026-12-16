@@ -121,27 +121,32 @@ window.GameEffectsManager = {
     },
 
     initGeometries: function () {
-        // Shockwave Ring Geometry (Khôi phục hình dạng bo tròn chữ nhật nguyên bản theo gạch)
+        // Shockwave Ring Geometry (Đồng bộ chính xác với viền và độ bo góc của block)
         if (!this.cachedShockwaveGeo) {
-            const tWidth = (typeof tileWidth !== 'undefined') ? tileWidth : 4.0;
-            const tLength = (typeof tileLength !== 'undefined') ? tileLength : 4.0;
-            const borderThickness = 0.18;
-            const waveShape = createRoundedRectShape(tWidth + borderThickness, tLength + borderThickness, 0.9);
-            const waveHole = createRoundedRectShape(tWidth - borderThickness, tLength - borderThickness, Math.max(0, 0.9 - borderThickness));
-            waveShape.holes.push(waveHole);
+            if (typeof cachedBorderGeo !== 'undefined' && cachedBorderGeo) {
+                this.cachedShockwaveGeo = cachedBorderGeo;
+            } else {
+                const tWidth = (typeof tileWidth !== 'undefined') ? tileWidth : 4.0;
+                const tLength = (typeof tileLength !== 'undefined') ? tileLength : 4.0;
+                const cornerR = (typeof window.TILE_CORNER_RADIUS === 'number') ? window.TILE_CORNER_RADIUS : 0.45;
+                const borderThickness = 0.15;
+                const waveShape = createRoundedRectShape(tWidth + borderThickness, tLength + borderThickness, cornerR);
+                const waveHole = createRoundedRectShape(tWidth - borderThickness, tLength - borderThickness, Math.max(0, cornerR - borderThickness * 0.5));
+                waveShape.holes.push(waveHole);
 
-            const detailScale = typeof tileDetailScale !== 'undefined' ? tileDetailScale : 1.0;
-            let baseCurve = 12;
-            if (typeof currentGraphicsQuality !== 'undefined') {
-                if (currentGraphicsQuality === 'simple') baseCurve = 1;
-                else if (currentGraphicsQuality === 'hd') baseCurve = 6;
-                else if (currentGraphicsQuality === 'fhd') baseCurve = 12;
-                else if (currentGraphicsQuality === 'qhd') baseCurve = 18;
-                else if (currentGraphicsQuality === 'uhd') baseCurve = 24;
+                const detailScale = typeof tileDetailScale !== 'undefined' ? tileDetailScale : 1.0;
+                let baseCurve = 12;
+                if (typeof currentGraphicsQuality !== 'undefined') {
+                    if (currentGraphicsQuality === 'simple') baseCurve = 1;
+                    else if (currentGraphicsQuality === 'hd') baseCurve = 6;
+                    else if (currentGraphicsQuality === 'fhd') baseCurve = 12;
+                    else if (currentGraphicsQuality === 'qhd') baseCurve = 18;
+                    else if (currentGraphicsQuality === 'uhd') baseCurve = 24;
+                }
+
+                const curveSegments = Math.max(1, Math.round(baseCurve * detailScale));
+                this.cachedShockwaveGeo = new THREE.ShapeGeometry(waveShape, curveSegments);
             }
-
-            const curveSegments = Math.max(1, Math.round(baseCurve * detailScale));
-            this.cachedShockwaveGeo = new THREE.ShapeGeometry(waveShape, curveSegments);
         }
 
         // Diamond Burst Geometry
@@ -149,11 +154,13 @@ window.GameEffectsManager = {
             this.cachedDiamondShockwaveGeo = this.createDiamondShockwaveGeometry();
         }
 
-        // Vortex Expanding Center Ring Geometry (Sóng tròn lan tỏa từ tâm cho gạch [x])
+        // Vortex Expanding Center Ring Geometry (Khớp kích thước tâm xoắn ốc centerMesh của gạch Vortex)
         if (!this.cachedVortexRingGeo) {
             const tWidth = (typeof tileWidth !== 'undefined') ? tileWidth : 4.0;
-            const innerR = tWidth * 0.16;
-            const outerR = tWidth * 0.24;
+            const vortexOuterR = tWidth * 0.18 * 1.45;
+            const ringThickness = Math.max(0.12, vortexOuterR * 0.16);
+            const innerR = Math.max(0.05, vortexOuterR - ringThickness);
+            const outerR = vortexOuterR;
             const detailScale = typeof tileDetailScale !== 'undefined' ? tileDetailScale : 1.0;
             const segs = Math.max(16, Math.round(36 * detailScale));
             this.cachedVortexRingGeo = new THREE.RingGeometry(innerR, outerR, segs);
@@ -317,7 +324,7 @@ window.GameEffectsManager = {
                 maxScale: 2.5
             });
         }
-        
+
         while (this.boundaryPulsePool.length < 60) {
             const pMesh = new THREE.Mesh(this.pulseGeometry, this.pulseMaterialTemplate.clone());
             pMesh.visible = false;
@@ -495,8 +502,13 @@ window.GameEffectsManager = {
                         )
                         : null);
                 waveLine.geometry = dashBorderGeo || this.cachedShockwaveGeo;
-            } else if (waveLine.geometry !== this.cachedShockwaveGeo) {
-                waveLine.geometry = this.cachedShockwaveGeo;
+            } else {
+                const blockBorderGeo = (tile.userData && tile.userData.borderLine && tile.userData.borderLine.geometry)
+                    ? tile.userData.borderLine.geometry
+                    : this.cachedShockwaveGeo;
+                if (waveLine.geometry !== blockBorderGeo) {
+                    waveLine.geometry = blockBorderGeo;
+                }
             }
 
             waveLine.position.copy(tile.position);
@@ -506,7 +518,7 @@ window.GameEffectsManager = {
             waveLine.scale.set(tileScale, tileScale, 1);
 
             const baseScale = tileScale;
-            const vortexScaleMultiplier = isVortexTile ? 1.35 : 1.0;
+            const vortexScaleMultiplier = isVortexTile ? 1.15 : 1.0;
             const tWidth = (typeof tileWidth !== 'undefined' && tileWidth) ? tileWidth : 4.3;
             const dLen = (tile.userData && tile.userData.dashLength) ? tile.userData.dashLength : tWidth;
             const dashAspectRatio = isDashTile ? Math.min(1.0, tWidth / Math.max(0.01, dLen)) : 1.0;
@@ -1301,27 +1313,27 @@ window.GameEffectsManager = {
     spawnComboBurst: function (tile, ballColor, count = 6) {
         if (!tile || !this.ballTrailInstancedMesh) return;
         const surfY = (typeof window.surfaceY !== 'undefined' ? window.surfaceY : 0.2) + 0.15;
-        
+
         for (let i = 0; i < count; i++) {
             if (this.ballTrailSegments.length >= this.MAX_TRAIL_INSTANCES) break;
             const seg = this.ballTrailPool.length > 0 ? this.ballTrailPool.pop() : { color: new THREE.Color() };
-            
+
             const angle = Math.random() * Math.PI * 2;
             const radius = Math.random() * 0.6;
             seg.x = tile.position.x + Math.cos(angle) * radius;
             seg.y = surfY;
             seg.z = tile.position.z + Math.sin(angle) * radius;
-            
+
             seg.vx = (Math.random() - 0.5) * 2.2;
             seg.vy = 2.2 + Math.random() * 3.2; // Bay vút lên trời
             seg.vz = (Math.random() - 0.5) * 2.2;
-            
+
             seg.rotX = Math.random() * Math.PI;
             seg.rotY = Math.random() * Math.PI;
             seg.rotZ = Math.random() * Math.PI;
             seg.rotSpeed = (Math.random() - 0.5) * 14;
             seg.life = 1.0;
-            
+
             if (ballColor) {
                 seg.color.copy(ballColor);
             } else {
@@ -1384,7 +1396,7 @@ window.GameEffectsManager = {
                     }
                     continue;
                 }
-                
+
                 // Cập nhật tọa độ nếu là hạt bung (có vận tốc)
                 if (seg.vy !== 0 || seg.vx !== 0 || seg.vz !== 0) {
                     seg.x += seg.vx * delta;
@@ -1392,7 +1404,7 @@ window.GameEffectsManager = {
                     seg.z += seg.vz * delta;
                     seg.vy -= 9.8 * delta; // Trọng lực rơi xuống tự nhiên
                 }
-                
+
                 seg.rotX += seg.rotSpeed * delta;
                 seg.rotY += seg.rotSpeed * delta;
 
@@ -1922,14 +1934,14 @@ window.GameEffectsManager = {
 
     shiftZ: function (offsetZ) {
         if (!offsetZ) return;
-        
+
         // 1. Shockwaves
         for (let i = 0; i < this.shockwaves.length; i++) {
             if (this.shockwaves[i] && this.shockwaves[i].mesh) {
                 this.shockwaves[i].mesh.position.z += offsetZ;
             }
         }
-        
+
         // 2. Boundary Pulses
         for (let i = 0; i < this.boundaryPulses.length; i++) {
             if (this.boundaryPulses[i]) {
@@ -1937,7 +1949,7 @@ window.GameEffectsManager = {
                 if (this.boundaryPulses[i].startZ !== undefined) this.boundaryPulses[i].startZ += offsetZ;
             }
         }
-        
+
         // 3. Ball Trail (Instanced Mesh)
         for (let i = 0; i < this.ballTrailSegments.length; i++) {
             if (this.ballTrailSegments[i] && this.ballTrailSegments[i].z !== undefined) {
