@@ -8,8 +8,8 @@ window.MovingBlocksManager = {
     movingGroupCount: 0,
     activeGroupType: null, // Lưu kiểu di chuyển hiện tại của nhóm: 'ALIGNED', 'WAVY', 'ALTERNATING', 'RANDOM'
     groupBasePhase: 0,     // Pha cơ bản (phase) để đồng bộ hóa cho nhóm
-    // groupSpeed: (Math.PI * 4) / 5
-    groupSpeed: (Math.PI * 2) / 3,   // Tốc độ chung của cả nhóm (Chu kỳ 3s ở 1x)
+    // Tốc độ gốc cố định ở 1x (chu kỳ 3s), việc di chuyển nhanh dần do gameSpeed xử lý
+    groupSpeed: (Math.PI * 2) / 3,
     cooldownCount: 0,      // Thời gian nghỉ (số khối) giữa các nhóm di chuyển
 
     removeTile: function (tile) {
@@ -114,8 +114,8 @@ window.MovingBlocksManager = {
             this.activeGroupType = types[Math.floor(Math.random() * types.length)];
             this.groupBasePhase = Math.random() * Math.PI * 2; // Khởi tạo pha gốc ngẫu nhiên cho nhóm
             
-            // Tốc độ ban đầu là 1x tương ứng di chuyển qua lại 2 biên trong 3s
-            this.groupSpeed = (Math.PI * 2) / 4;
+            // Cố định tốc độ gốc ở 1x (chu kỳ 3s), việc tăng tốc theo trận do gameSpeed xử lý
+            this.groupSpeed = (Math.PI * 2) / 3;
             
             isMovingThisTile = true;
             this.movingGroupCount--;
@@ -139,7 +139,7 @@ window.MovingBlocksManager = {
             tile.userData.amplitude = 4.5;
             tile.userData.baseX = 0; // Đặt tâm dao động ở chính giữa
 
-            // Thiết lập tốc độ và thời gian bắt đầu (moveTime / Phase) dựa theo từng kiểu di chuyển:
+            // Thiết lập tốc độ (cố định 1x) và thời gian bắt đầu (moveTime / Phase) dựa theo từng kiểu di chuyển:
             switch (this.activeGroupType) {
                 case 'ALIGNED':
                     // Kiểu thẳng hàng: Tất cả các khối trong nhóm di chuyển song song, cùng pha, cùng hướng
@@ -163,8 +163,8 @@ window.MovingBlocksManager = {
 
                 case 'RANDOM':
                 default:
-                    // Kiểu ngẫu nhiên thuần: Tốc độ có thể chênh lệch +/- 20%
-                    tile.userData.moveSpeed = ((Math.PI * 2) / 3) * (0.8 + Math.random() * 0.4);
+                    // Cố định tốc độ gốc ở 1x (để gameSpeed lo phần tăng tốc), chỉ random pha ban đầu
+                    tile.userData.moveSpeed = this.groupSpeed;
                     tile.userData.moveTime = Math.random() * Math.PI * 2;
                     break;
             }
@@ -191,8 +191,8 @@ window.MovingBlocksManager = {
     _updateFrameId: 0,
 
     update: function (delta, gameSpeed, ballZ, frameHex) {
-        // TỐC ĐỘ DI CHUYỂN NGANG QUA LẠI: Tỉ lệ thuận với tốc độ game
-        const speedFactor = gameSpeed; 
+        // TỐC ĐỘ DI CHUYỂN NGANG QUA LẠI: Chỉ ăn 50% độ tăng tốc từ gameSpeed (vd: 2.0x -> 1.5x)
+        const speedFactor = 1 + (gameSpeed - 1) * 0.5;
         const frameId = (++this._updateFrameId);
         
         for (let i = this.allMovingTiles.length - 1; i >= 0; i--) {
@@ -219,7 +219,7 @@ window.MovingBlocksManager = {
 
             // Thực hiện tính toán di chuyển hình Sin tuần hoàn dựa trên moveTime riêng biệt của từng khối
             if (tile.userData.isMoving) {
-                // Áp dụng speedFactor và delta
+                // Áp dụng speedFactor (gameSpeed) và delta
                 tile.userData.moveTime += tile.userData.moveSpeed * speedFactor * delta;
                 tile.position.x = tile.userData.baseX + Math.sin(tile.userData.moveTime) * tile.userData.amplitude;
 
@@ -286,7 +286,7 @@ window.MovingBlocksManager = {
         this.movingGroupCount = 0;
         this.activeGroupType = null;
         this.groupBasePhase = 0;
-        this.groupSpeed = (Math.PI * 2) / 3; // Trả về tốc độ ban đầu khi reset game
+        this.groupSpeed = (Math.PI * 2) / 3; // Trả về tốc độ ban đầu 1x khi reset game
         this.cooldownCount = 0;
     },
 

@@ -22,14 +22,16 @@ window.FakeBlocksManager = {
     },
     _createFakeMatSet: function (templateTile, hexColor) {
         const refBodyMat = templateTile && templateTile.material ? templateTile.material : null;
-        const bodyMat = refBodyMat ? refBodyMat.clone() : new THREE.MeshBasicMaterial({ color: hexColor, transparent: true, opacity: 0.25, depthWrite: false });
+        const bodyMat = refBodyMat ? refBodyMat.clone() : new THREE.MeshBasicMaterial({ color: hexColor, transparent: true, opacity: 0.08, depthWrite: false });
         if (bodyMat.color) bodyMat.color.setHex(hexColor);
         if (bodyMat.emissive) {
             bodyMat.emissive.setHex(hexColor).multiplyScalar(0.2);
         }
-        bodyMat.opacity = 0.25;
+        bodyMat.opacity = 0.06;
         bodyMat.transparent = true;
         bodyMat.depthWrite = false;
+        // Bản clone đã có tint sẵn; chỉ gắn cho material fallback
+        if (!refBodyMat && window.applyBlockTint) window.applyBlockTint(bodyMat);
 
         let borderMat = null;
         const refBorder = (templateTile && templateTile.userData && templateTile.userData.borderLine && templateTile.userData.borderLine.material)
@@ -38,10 +40,10 @@ window.FakeBlocksManager = {
         if (refBorder) {
             borderMat = refBorder.clone();
             if (borderMat.color) borderMat.color.setHex(hexColor);
-            borderMat.opacity = 0.15;
+            borderMat.opacity = 0.5;
             borderMat.transparent = true;
         } else {
-            borderMat = new THREE.MeshBasicMaterial({ color: hexColor, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false });
+            borderMat = new THREE.MeshBasicMaterial({ color: hexColor, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
         }
 
         let glowMat = null;
@@ -57,19 +59,12 @@ window.FakeBlocksManager = {
                 this._lastGlowCapMat = capMat;
             }
             if (origGlow && origGlow.uniforms) {
-                glowMat = new THREE.ShaderMaterial({
-                    uniforms: {
-                        color: { value: new THREE.Color(hexColor) },
-                        opacityMultiplier: { value: 1.0 },
-                        glowHeight: { value: (origGlow.uniforms.glowHeight && origGlow.uniforms.glowHeight.value) ? origGlow.uniforms.glowHeight.value : 1.5 }
-                    },
-                    vertexShader: glowVertexShader,
-                    fragmentShader: glowFragmentShader,
-                    transparent: true,
-                    blending: THREE.AdditiveBlending,
-                    depthWrite: false,
-                    side: THREE.FrontSide
-                });
+                // Dùng chung factory với block thường để có cùng shader + TINT
+                glowMat = window.createTileGlowMaterial(hexColor);
+                if (origGlow.uniforms.glowHeight && origGlow.uniforms.glowHeight.value) {
+                    glowMat.uniforms.glowHeight.value = origGlow.uniforms.glowHeight.value;
+                }
+                glowMat.uniforms.opacityMultiplier.value = 1.0;
             } else if (origGlow) {
                 glowMat = new THREE.MeshBasicMaterial({
                     color: hexColor,
@@ -110,12 +105,12 @@ window.FakeBlocksManager = {
                 matSet.bodyMat.color.setHex(hexColor);
                 if (matSet.bodyMat.emissive) matSet.bodyMat.emissive.setHex(hexColor).multiplyScalar(0.2);
             }
-            matSet.bodyMat.opacity = 0.25;
+            matSet.bodyMat.opacity = 0.08;
         }
         if (matSet.borderMat) {
             if (sourceColor) matSet.borderMat.color.copy(sourceColor);
             else matSet.borderMat.color.setHex(hexColor);
-            matSet.borderMat.opacity = 0.15;
+            matSet.borderMat.opacity = 0.5;
         }
         if (matSet.glowMat) {
             if (matSet.glowMat.uniforms) {
@@ -261,11 +256,6 @@ window.FakeBlocksManager = {
                 positionsToSpawn.push(Math.random() < 0.5 ? slots[0] : slots[2]);
             }
         } else if (spawnCount === 2 && forceCount === 2) {
-            // CƠ CHẾ 3 BLOCK (FORCE_3): Luôn khít 2 biên, có khoảng trắng đều (slots: -4.5, 0, 4.5)
-            // Thêm xác suất để tạo pattern 1-3 hoặc 3-1 (real tile ở biên trái hoặc phải),
-            // hoặc fallback về slot gần nhất.
-            // Chọn real slot: left / middle / right — phân phối đều hơn,
-            // nhưng tránh chọn slot giống 2 khối thật liên tiếp trước đó
             try {
                 const prevVal = (this.prevRealXs && this.prevRealXs.length) ? this.prevRealXs[this.prevRealXs.length - 1] : null;
                 const trailing = prevVal !== null ? this._countTrailingSame(prevVal) : 0;
@@ -423,6 +413,7 @@ window.FakeBlocksManager = {
             fud.edgeMesh = fud.edgeMesh || null;
             fud.centerMesh = null;
             fud.isFake = true;
+            fud.isDimmed = false;
             fud.isBroken = false;
             fud.isExiting = false;
             fud.isMoving = false;
@@ -483,6 +474,7 @@ window.FakeBlocksManager = {
         ud.edgeMesh = eMesh || null;
         ud.centerMesh = null;
         ud.isFake = true;
+        ud.isDimmed = false;
         ud.isBroken = false;
         ud.isExiting = false;
         ud.isEntering = false;
@@ -521,10 +513,8 @@ window.FakeBlocksManager = {
     // Ghi lại vị trí X của khối thật vừa spawn (giữ tối đa 3 entries)
     _recordRealX: function (x) {
         if (!this.prevRealXs) this.prevRealXs = [];
-        // Tránh ghi trùng lặp liên tiếp của cùng 1 tile trong cùng 1 call
         const last = this.prevRealXs.length ? this.prevRealXs[this.prevRealXs.length - 1] : null;
         if (last === x) {
-            // nếu trùng giá trị cuối cùng thì vẫn thêm (để đếm liên tiếp), nhưng giới hạn độ dài
         }
         this.prevRealXs.push(x);
         while (this.prevRealXs.length > 3) this.prevRealXs.shift();
@@ -568,7 +558,6 @@ window.FakeBlocksManager = {
                     break;
                 }
 
-                // Skip fake tiles in tiles[] if any
                 if (t.userData.isFake) continue;
 
                 let sameRow = false;
@@ -613,7 +602,6 @@ window.FakeBlocksManager = {
     },
 
     onTileSpawned: function (tile, isFirst, timeDiff, isTooClose, nextTimeDiff = 1.0) {
-        // Bỏ qua nếu Easy mode đang bật hoặc bài hát được cấu hình không sử dụng khối giả
         if (typeof window.EasyModeManager !== 'undefined' && window.EasyModeManager.isEnabled) {
             try { this._recordRealX(tile.position.x); } catch (e) { }
             return;
@@ -626,7 +614,6 @@ window.FakeBlocksManager = {
             }
         }
 
-        // Tuyệt đối không sinh khối giả (Fake Block) và không xê dịch vị trí đối với các block thuộc Group Force Straight
         if (tile && tile.userData && tile.userData.forceStraightGroupId > 0) {
             const zTolerance = 0.5;
             this.lastSpawnZ = tile.position.z;
@@ -651,7 +638,6 @@ window.FakeBlocksManager = {
             return;
         }
 
-        // Bỏ qua các block 16 đầu tiên (Giai đoạn khởi động Warmup), block quá gần nhau về thời gian hoặc block chuyển vòng chơi
         const isWarmup = tile && tile.userData && tile.userData.roundValue === 0 && (tile.userData.beatIndex <= 16 || tile.userData.isInitial16Blocks);
 
         let threshold = 0.25;
@@ -667,54 +653,35 @@ window.FakeBlocksManager = {
 
         this.spawnCounter = (this.spawnCounter || 0) + 1;
 
-        // CƠ CHẾ PHA KE CHU KỲ (180 blocks):
-        // - 0..29: NONE (Bình thường, không phake)
-        // - 30..59: SNAP_3_ONE_FAKE (Snap3_one_fake)
-        // - 60..89: NONE (Bình thường, không phake)
-        // - 90..119: SOLE (So le - alternate between RANDOM and FORCE_3)
-        // - 120..149: NONE (Bình thường, không phake)
-        // - 150..179: FORCE_3 (Snap-3 hoàn toàn - 2 fake blocks)
         const cyclePos = (this.spawnCounter - 1) % 180;
         let spawnMode = 'NONE';
         if (cyclePos >= 30 && cyclePos < 60) spawnMode = 'SNAP_3_ONE_FAKE';
         else if (cyclePos >= 90 && cyclePos < 120) {
-            // SOLE window: alternate between RANDOM and FORCE_3 (odd => RANDOM, even => FORCE_3)
             spawnMode = ((this.spawnCounter - 1) % 2 === 0) ? 'RANDOM' : 'FORCE_3';
         }
         else if (cyclePos >= 150 && cyclePos < 180) {
             spawnMode = 'FORCE_3';
         }
 
-        // ============================================================
-        // LOGIC CHỐNG OVERLAP & QUẢN LÝ ROW CHO ĐÚNG QUY TẮC CƠ CHẾ FORCE_3
-        // ============================================================
-        const zTolerance = 0.5; // Giảm sai số Z xuống nhỏ (0.5) để tối ưu độ chính xác tránh nhận diện nhầm hàng
-
-        // Trích xuất thông tin định danh hàng từ map dữ liệu nếu có sẵn
+        const zTolerance = 0.5;
         const currentTileTime = (tile.userData && typeof tile.userData.time !== 'undefined') ? tile.userData.time : null;
         const currentTileRowId = (tile.userData && typeof tile.userData.rowId !== 'undefined') ? tile.userData.rowId : null;
 
-        // Xác định xem block mới xuất hiện có thuộc cùng 1 hàng đang theo dõi hay không
         let isSameRow = false;
 
         if (currentTileRowId !== null && this.lastRowId !== null) {
             isSameRow = (currentTileRowId === this.lastRowId);
         } else if (currentTileTime !== null && this.lastSpawnTime !== null) {
-            isSameRow = (Math.abs(currentTileTime - this.lastSpawnTime) < 0.05); // Lệch nhau dưới 50ms được coi là cùng hàng
+            isSameRow = (Math.abs(currentTileTime - this.lastSpawnTime) < 0.05);
         } else if (this.lastSpawnZ !== null) {
             isSameRow = (Math.abs(tile.position.z - this.lastSpawnZ) < zTolerance);
         }
 
         if (isSameRow) {
-            // ĐÂY LÀ BLOCK CHÍNH (REAL) TIẾP THEO XUẤT HIỆN TRÊN CÙNG HÀNG NGANG ĐÃ QUÉT!
-
             if (spawnMode === 'FORCE_3' || spawnMode === 'SNAP_3_ONE_FAKE') {
                 const slots = this._trackSlots;
 
-                // Đã có 3 block chính trên hàng này -> Ép sang hàng tiếp theo (Z mới)
                 if (this.realBlocksOnCurrentZ >= 3) {
-
-                    // Lựa chọn slot trống từ các cột X còn lại (hoặc random nếu lỗi rỗng)
                     let freeSlot = slots.find(s => !this.usedSlotsOnCurrentZ.includes(s))
                         ?? slots[Math.floor(Math.random() * slots.length)];
                     try {
@@ -738,7 +705,6 @@ window.FakeBlocksManager = {
                         tile.position.x = freeSlot;
                     }
 
-                    // Reset và khởi tạo bộ đếm định danh hàng mới cho block thứ 4 này
                     this.lastSpawnZ = tile.position.z;
                     this.lastSpawnTime = currentTileTime;
                     this.lastRowId = currentTileRowId;
@@ -747,12 +713,10 @@ window.FakeBlocksManager = {
                     this.usedSlotsOnCurrentZ.length = 0;
                     this.usedSlotsOnCurrentZ.push(tile.position.x);
 
-                    // Ghi lịch sử X cho rule "không quá 2 gạch thẳng"
                     try { this._recordRealX(tile.position.x); } catch (e) { }
                     return;
                 }
 
-                // Chọn slot chưa dùng trên hàng hiện tại để khớp cột cho block chính tiếp theo
                 const availableSlots = this._availSlotsScratch;
                 availableSlots.length = 0;
                 for (let si = 0; si < 3; si++) {
@@ -783,7 +747,6 @@ window.FakeBlocksManager = {
                             const bestKey = Math.round(bestSlot * 100) / 100;
                             const bestCount = rowCounts[bestKey] || 0;
 
-                            // Không chọn slot mà đã có >=2 real tiles
                             if (bestCount >= 2) {
                                 const alt = availableSlots.find(s => (rowCounts[Math.round(s * 100) / 100] || 0) < 2) || availableSlots.find(s => s !== bestSlot) || availableSlots[0];
                                 if (typeof alt !== 'undefined') chosenSlot = alt;
@@ -812,7 +775,6 @@ window.FakeBlocksManager = {
                 }
             }
 
-            // Quét dọn các khối giả trước đó từng spawn đè vào vị trí X của block thật mới này
             const xTolerance = 1.0;
             for (let i = this.fakeTiles.length - 1; i >= 0; i--) {
                 const fTile = this.fakeTiles[i];
@@ -827,20 +789,14 @@ window.FakeBlocksManager = {
                 }
             }
 
-            // Ghi lịch sử X sau khi xử lý row hiện tại
             try { this._recordRealX(tile.position.x); } catch (e) { }
-
-            // Ngăn không cho đẻ thêm bất kỳ block phake nào trên hàng hiện tại
             return;
         }
 
-        // TRƯỜNG HỢP KHỞI TẠO HÀNG Z MỚI
         this.lastSpawnZ = tile.position.z;
         this.lastSpawnTime = currentTileTime;
         this.lastRowId = currentTileRowId;
 
-        // Áp rule: nếu 2 khối thật trước đó có cùng X, thì block thứ 3 không được cùng X nữa
-        // (Ngoại lệ: tile thuộc Group Force Straight <a,b,c,...> bắt buộc giữ nguyên tọa độ X thẳng hàng)
         const isGroupForcedStraight = !!(tile.userData && tile.userData.isForceStraightGroupContinue);
         if (!isGroupForcedStraight) {
             try {
@@ -853,7 +809,6 @@ window.FakeBlocksManager = {
                     if (tile.position.x === prevVal) {
                         try {
                             const rowCounts = this._scanRealTilesInSameRow(tile);
-                            // find candidate that has <2 in row and within bounds
                             const candidates = this._altCandScratch;
                             candidates.length = 0;
                             const tryRight = tile.position.x + offset;
@@ -888,16 +843,13 @@ window.FakeBlocksManager = {
         this.usedSlotsOnCurrentZ.length = 0;
         this.usedSlotsOnCurrentZ.push(tile.position.x);
 
-        // Ghi lại vị trí X của khối thật mới này vào lịch sử
         try { this._recordRealX(tile.position.x); } catch (e) { }
-        // ============================================================
 
         if (spawnMode === 'NONE') {
             try { this._recordRealX(tile.position.x); } catch (e) { }
             return;
         }
 
-        // Tiến hành sinh khối fake
         this.createFakeTile(tile, timeDiff, spawnMode === 'FORCE_3' ? 2 : (spawnMode === 'SNAP_3_ONE_FAKE' ? 'SNAP_3_ONE_FAKE' : null));
     },
 
@@ -1102,7 +1054,6 @@ window.FakeBlocksManager = {
 
             // --- XỬ LÝ TRƯỢT THOÁT CỦA FAKE BLOCK (ĐỒNG BỘ VỚI BLOCK CHÍNH) ---
             if (fTile.userData.isExiting) {
-                // Khởi tạo exit state khi mới bắt đầu thoát & mượn material riêng để fade độc lập
                 if (!fTile.userData._exitStarted) {
                     fTile.userData._exitStarted = true;
                     fTile.userData.exitVelZ = 0;
@@ -1121,26 +1072,21 @@ window.FakeBlocksManager = {
                         this._applyFakeMatSet(fTile, exitSet);
                     }
                     const bl = fTile.userData.borderLine;
-                    fTile.userData.exitOpacity = (bl && bl.material) ? (bl.material.opacity || 0.15) : 0.15;
+                    fTile.userData.exitOpacity = (bl && bl.material) ? (bl.material.opacity || 0.5) : 0.5;
                 }
 
-                // Tăng tốc dần về phía sau (hướng camera) — ease-in
                 fTile.userData.exitVelZ += 60 * delta;
                 fTile.position.z += fTile.userData.exitVelZ * delta;
 
-                // Fade tất cả các phần hiển thị (tỷ lệ thuận theo tốc độ game)
                 fTile.userData.exitOpacity = Math.max(0, fTile.userData.exitOpacity - fadeDelta);
                 const op = fTile.userData.exitOpacity;
 
-                // Body
                 if (fTile.material) fTile.material.opacity = Math.max(0, fTile.material.opacity - fadeDelta);
 
-                // Viền
                 if (fTile.userData.borderLine && fTile.userData.borderLine.material) {
                     fTile.userData.borderLine.material.opacity = op;
                 }
 
-                // Glow
                 const glowMesh = fTile.userData.glowMesh;
                 if (glowMesh && glowMesh.material) {
                     const glowMat = Array.isArray(glowMesh.material) ? glowMesh.material[1] : glowMesh.material;
@@ -1153,7 +1099,6 @@ window.FakeBlocksManager = {
                     }
                 }
 
-                // Thu hồi khi viền đã fade hết hoặc đã trượt ra quá xa
                 if (op <= 0 || fTile.position.z > camZForFake + 5) {
                     this._recycleTile(fTile);
                     const last = this.fakeTiles.pop();
@@ -1188,7 +1133,7 @@ window.FakeBlocksManager = {
                 fTile.userData.themeColor = fTile.userData.staticThemeColor !== undefined ? fTile.userData.staticThemeColor : 0x00ffff;
             }
 
-            // Xử lý xuất hiện trễ (đồng bộ thời gian phản xạ theo Round với block thật ở tốc độ 1x chuẩn: Warmup & Round 1 = 1.0s, chia đều 10 Round tới min 0.25s ở Round 10)
+            // Xử lý xuất hiện trễ
             if (fTile.userData.isDelayedAppearance) {
                 const tileRound = (fTile.userData && typeof fTile.userData.roundValue !== 'undefined') ? fTile.userData.roundValue : (typeof roundCount !== 'undefined' ? roundCount : 0);
                 let reactionTime = 1.0;
@@ -1197,7 +1142,7 @@ window.FakeBlocksManager = {
                 }
 
                 const bVelocityZ = typeof baseBallVelocityZ !== 'undefined' ? baseBallVelocityZ : -40;
-                const speedZ = Math.abs(bVelocityZ); // Luôn xử lý khoảng cách ở tốc độ 1x chuẩn
+                const speedZ = Math.abs(bVelocityZ);
                 const triggerDistance = speedZ * reactionTime;
                 if (ballZ <= fTile.userData.targetZ + triggerDistance) {
                     fTile.visible = true;
@@ -1213,13 +1158,12 @@ window.FakeBlocksManager = {
                 }
             }
 
-            // Animation lúc spawn (đồng bộ với block chính)
+            // Animation lúc spawn
             if (fTile.userData.isEntering) {
                 if (isSlidingMode) {
                     const targetZ = fTile.userData.targetZ;
                     fTile.position.z += (targetZ - fTile.position.z) * enterSpeed;
 
-                    // Tạm tắt distToTargetZ < 15 (auto instant) để slide mượt ngay cả khi nhịp dồn dập
                     if (ballZ < fTile.position.z || Math.abs(fTile.position.z - targetZ) < 0.1) {
                         fTile.position.z = targetZ;
                         fTile.userData.isEntering = false;
@@ -1232,21 +1176,18 @@ window.FakeBlocksManager = {
                 }
             }
 
-            // Xử lý va chạm phá vỡ khối fake (chỉ khi đang chơi thực sự)
+            // Xử lý va chạm phá vỡ khối fake
             if ((typeof isPlaying === 'undefined' || isPlaying) && !fTile.userData.isBroken && typeof isFalling !== 'undefined' && !isFalling) {
                 if (Math.abs(ballZ - fTile.position.z) < (rTileL / 2)) {
                     if (ballY - mFloor < 0.5) {
                         const fakeTileScale = fTile.userData.scale || 1.0;
                         if (Math.abs(ballX - fTile.position.x) < (rTileW * fakeTileScale / 2 + bRadius)) {
-                            // Phát âm thanh khi vỡ
                             if (typeof playBreakBlockSound === 'function') {
                                 playBreakBlockSound();
                             }
 
-                            // Tạo các mảnh vỡ (đồng bộ đúng màu động / tĩnh tại thời điểm vỡ)
                             this.shatterTile(fTile, activeDynamicHex);
 
-                            // Dọn dẹp & thu hồi khối fake lập tức
                             this._recycleTile(fTile);
                             const last = this.fakeTiles.pop();
                             if (i < this.fakeTiles.length) {
@@ -1276,7 +1217,7 @@ window.FakeBlocksManager = {
         if (this.fragments) {
             for (let k = this.fragments.length - 1; k >= 0; k--) {
                 const frag = this.fragments[k];
-                frag.userData.vy -= 25 * delta; // Trọng lực
+                frag.userData.vy -= 25 * delta;
 
                 frag.position.x += frag.userData.vx * delta;
                 frag.position.y += frag.userData.vy * delta;
@@ -1345,7 +1286,6 @@ window.FakeBlocksManager = {
     destroy: function () {
         this.reset();
 
-        // Giải phóng các tile trong pool
         this.fakeTilePool.forEach(t => {
             if (t.geometry) t.geometry.dispose();
             t.children.forEach(c => {
@@ -1368,7 +1308,6 @@ window.FakeBlocksManager = {
         this._exitingMatPool = [];
         this._lastDynamicHex = -1;
 
-        // Giải phóng các mảnh vỡ trong pool
         if (this.fragmentPool) {
             this.fragmentPool.forEach(f => {
                 if (f.geometry) f.geometry.dispose();
@@ -1377,7 +1316,6 @@ window.FakeBlocksManager = {
         }
         this.fragmentPool = [];
 
-        // Giải phóng geometry dùng chung cho mảnh vỡ
         if (this.sharedFragGeometry) {
             this.sharedFragGeometry.dispose();
             this.sharedFragGeometry = null;

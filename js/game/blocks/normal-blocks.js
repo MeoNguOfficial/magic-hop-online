@@ -27,6 +27,53 @@ function createRoundedRectShape(width, height, radius) {
 }
 window.createRoundedRectShape = createRoundedRectShape;
 
+// --- TINT: CHẶN ÁNH SÁNG (KIỂU TINTED GLASS MINECRAFT) ---
+// 0 = như cũ, 1 = chặn hoàn toàn những gì nằm phía sau.
+window.TILE_TINT = (typeof window.TILE_TINT === 'number') ? window.TILE_TINT : 0.6;
+window.GLOW_TINT = (typeof window.GLOW_TINT === 'number') ? window.GLOW_TINT : 0.5;
+
+// Uniform dùng chung cho mọi material -> đổi 1 lần, tất cả block đổi ngay
+const tintUniforms = {
+    body: { value: window.TILE_TINT },
+    glow: { value: window.GLOW_TINT }
+};
+window.setBlockTint = function (body, glow = body) {
+    tintUniforms.body.value = window.TILE_TINT = body;
+    tintUniforms.glow.value = window.GLOW_TINT = glow;
+};
+
+// Blend premultiplied: màu block (Src) giữ nguyên, alpha quyết định lượng ánh sáng phía sau bị chặn
+function setTintBlending(mat) {
+    mat.blending = THREE.CustomBlending;
+    mat.blendEquation = THREE.AddEquation;
+    mat.blendSrc = THREE.OneFactor;
+    mat.blendDst = THREE.OneMinusSrcAlphaFactor;
+}
+
+// Gắn tint cho material thân block. Không đụng tới color/emissive nên Dynamic Color vẫn chạy.
+function applyBlockTint(mat) {
+    if (!mat) return mat;
+    // Opacity gốc: bản dimmed / fake (opacity thấp hơn) sẽ tint nhẹ hơn theo tỉ lệ
+    if (!mat.userData.tintBaseOpacity) mat.userData.tintBaseOpacity = mat.opacity || 1.0;
+    setTintBlending(mat);
+    mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTint = tintUniforms.body;
+        shader.uniforms.uTintBase = { value: mat.userData.tintBaseOpacity };
+        shader.fragmentShader = 'uniform float uTint;\nuniform float uTintBase;\n' +
+            shader.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+            float tintSrcA = gl_FragColor.a;
+            float tintAmount = uTint * clamp(tintSrcA / uTintBase, 0.0, 1.0);
+            gl_FragColor = vec4(gl_FragColor.rgb * tintSrcA, tintSrcA + (1.0 - tintSrcA) * tintAmount);`);
+    };
+    // Three.js không copy onBeforeCompile khi clone() -> gắn lại cho bản clone (magenta, dimmed, fake)
+    mat.clone = function () {
+        return applyBlockTint(THREE.Material.prototype.clone.call(this));
+    };
+    mat.needsUpdate = true;
+    return mat;
+}
+window.applyBlockTint = applyBlockTint;
+
 // --- SHADERS & VẬT LIỆU CHO BỂ HỒNG NGOẠI / HIỆU ỨNG TỎA SÁNG PHẢN CHIẾU ---
 const glowVertexShader = `
     varying vec3 vLocalPosition;
@@ -40,6 +87,7 @@ const glowFragmentShader = `
     uniform vec3 color;
     uniform float opacityMultiplier;
     uniform float glowHeight;
+    uniform float tint;
     varying vec3 vLocalPosition;
     void main() {
         // Chiều cao glowHeight được căn giữa ở tọa độ Z từ -glowHeight/2 đến glowHeight/2
@@ -49,8 +97,9 @@ const glowFragmentShader = `
         // Hạn chế ánh sáng xuyên bằng cách fade out ở sát rìa trên (tiếp giáp với block)
         float fadeTop = smoothstep(1.0, 0.95, factor);
         // Hiệu ứng mờ dần dạng mũ lũy thừa
-        float alpha = pow(factor, 1.8) * 0.5 * opacityMultiplier * fadeTop;
-        gl_FragColor = vec4(color, alpha);
+        float falloff = pow(factor, 1.8) * opacityMultiplier * fadeTop;
+        // Premultiplied: rgb = ánh sáng phát ra, alpha = lượng ánh sáng phía sau bị chặn
+        gl_FragColor = vec4(color * falloff * 0.5, clamp(falloff * tint, 0.0, 1.0));
     }
 `;
 
@@ -241,7 +290,8 @@ function initGlowMaterials() {
             uniforms: {
                 color: { value: new THREE.Color(0x00ffff) },
                 opacityMultiplier: { value: 1.0 },
-                glowHeight: { value: 1.5 }
+                glowHeight: { value: 1.5 },
+                tint: tintUniforms.glow
             },
             vertexShader: glowVertexShader,
             fragmentShader: glowFragmentShader,
@@ -250,6 +300,7 @@ function initGlowMaterials() {
             depthWrite: false,
             side: THREE.FrontSide
         });
+        setTintBlending(baseGlowMaterial);
     }
 }
 
@@ -257,19 +308,21 @@ function createTileGlowMaterial(activeColor) {
     initGlowMaterials();
     const hex = (activeColor !== undefined && activeColor !== null) ? activeColor : 0x00ffff;
 
-    return new THREE.ShaderMaterial({
+    const mat = new THREE.ShaderMaterial({
         uniforms: {
             color: { value: new THREE.Color(hex) },
             opacityMultiplier: { value: 1.0 },
-            glowHeight: { value: getCurrentGlowHeight() }
+            glowHeight: { value: getCurrentGlowHeight() },
+            tint: tintUniforms.glow
         },
         vertexShader: glowVertexShader,
         fragmentShader: glowFragmentShader,
         transparent: true,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.FrontSide
     });
+    setTintBlending(mat);
+    return mat;
 }
 window.createTileGlowMaterial = createTileGlowMaterial;
 
@@ -689,6 +742,7 @@ function getTileFromPool(forceNew = false) {
             window.globalTileMatCyan = (currentGraphicsQuality === 'simple'
                 ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, color: 0x00ffff })
                 : new THREE.MeshPhongMaterial({ transparent: true, opacity: 0.45, shininess: 120, depthWrite: false, color: 0x00ffff, emissive: 0x001122 }));
+            applyBlockTint(window.globalTileMatCyan);
         }
         if (!window.globalTileMatMagenta) {
             window.globalTileMatMagenta = window.globalTileMatCyan.clone();

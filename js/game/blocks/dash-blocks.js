@@ -34,8 +34,9 @@ window.DashBlocksManager = {
     initMaterials: function (currentGraphicsQuality) {
         if (!this.matDash) {
             this.matDash = (currentGraphicsQuality === 'simple'
-                ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, color: 0xffaa00 })
-                : new THREE.MeshPhongMaterial({ transparent: true, opacity: 0.75, shininess: 140, depthWrite: false, color: 0xffaa00, emissive: 0x332200 }));
+                ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, color: 0xffaa00 })
+                : new THREE.MeshPhongMaterial({ transparent: true, opacity: 0.42, shininess: 120, depthWrite: false, color: 0xffaa00, emissive: 0x221100 }));
+            if (window.applyBlockTint) window.applyBlockTint(this.matDash);
             window.globalTileMatDash = this.matDash;
         }
         if (!this.dimmedMatDash) {
@@ -45,7 +46,7 @@ window.DashBlocksManager = {
         }
         if (!this.borderMatDash) {
             this.borderMatDash = new THREE.MeshBasicMaterial({
-                color: 0xffcc00,
+                color: 0xffe680, // Vàng sáng cao tương phản với nền cam hổ phách 0xffaa00
                 transparent: true,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false
@@ -97,14 +98,14 @@ window.DashBlocksManager = {
             // Khôi phục màu Vàng Kim / Cam Neon gốc khi Dynamic Colors tắt
             if (this.matDash.color.getHex() !== 0xffaa00) {
                 this.matDash.color.setHex(0xffaa00);
-                if (this.matDash.emissive) this.matDash.emissive.setHex(0x332200);
+                if (this.matDash.emissive) this.matDash.emissive.setHex(0x221100);
             }
             if (this.dimmedMatDash && this.dimmedMatDash.color.getHex() !== 0xffaa00) {
                 this.dimmedMatDash.color.setHex(0xffaa00);
-                if (this.dimmedMatDash.emissive) this.dimmedMatDash.emissive.setHex(0x332200);
+                if (this.dimmedMatDash.emissive) this.dimmedMatDash.emissive.setHex(0x221100);
             }
-            if (this.borderMatDash && this.borderMatDash.color.getHex() !== 0xffcc00) {
-                this.borderMatDash.color.setHex(0xffcc00);
+            if (this.borderMatDash && this.borderMatDash.color.getHex() !== 0xffe680) {
+                this.borderMatDash.color.setHex(0xffe680);
             }
             if (this.glowMatDash) {
                 if (this.glowMatDash.uniforms && this.glowMatDash.uniforms.color) {
