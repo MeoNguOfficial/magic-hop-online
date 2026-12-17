@@ -201,11 +201,16 @@
                     // Cấp độ 1: Giảm tải nhẹ
                     // Giới hạn pixelRatio về tối đa 1.0 (loại bỏ gánh nặng Retina / Windows Display Scaling 125%-175%)
                     if (typeof renderer !== 'undefined' && renderer) {
-                        const curRatio = renderer.getPixelRatio();
-                        if (curRatio > 1.0) {
-                            renderer.setPixelRatio(1.0);
-                        }
+                        renderer.setPixelRatio(Math.min(this.savedSettings.pixelRatio || 1, 1.0));
                     }
+                    // Hạ từ cấp 2/3 về: khôi phục bụi sao, tầm nhìn và class CSS
+                    if (typeof starField !== 'undefined' && starField) {
+                        starField.visible = this.savedSettings.starFieldVisible;
+                    }
+                    if (typeof blocksAheadLimit !== 'undefined' && this.savedSettings.blocksAheadLimit !== null) {
+                        blocksAheadLimit = this.savedSettings.blocksAheadLimit;
+                    }
+                    document.body.classList.remove('adaptive-perf-boost');
                     if (window.AntiAliasingManager && typeof window.AntiAliasingManager.setPerformanceTier === 'function') {
                         window.AntiAliasingManager.setPerformanceTier(1, typeof renderer !== 'undefined' ? renderer : null);
                     }
@@ -233,7 +238,7 @@
                     }
                     // Rút ngắn tầm nhìn phía trước để giảm số lượng khối render
                     if (typeof blocksAheadLimit !== 'undefined') {
-                        blocksAheadLimit = Math.max(4, Math.min(blocksAheadLimit, 5));
+                        blocksAheadLimit = Math.max(4, Math.min(this.savedSettings.blocksAheadLimit || blocksAheadLimit, 5));
                     }
                     document.body.classList.add('adaptive-perf-boost');
                     console.log("%c[AdaptivePerf] Kích hoạt Cấp 2: PixelRatio 0.85, tạm tắt hậu kỳ AA, ẩn bụi sao, rút ngắn tầm nhìn", "color: #f97316; font-weight: bold;");
