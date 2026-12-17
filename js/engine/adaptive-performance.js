@@ -219,7 +219,7 @@
                     // Cấp độ 2: Giảm tải trung bình
                     // Giảm pixelRatio xuống 0.85 (tăng mạnh tốc độ render trên GPU tích hợp Intel HD/UHD)
                     if (typeof renderer !== 'undefined' && renderer) {
-                        renderer.setPixelRatio(0.85);
+                        renderer.setPixelRatio(Math.min(this.savedSettings.pixelRatio || 1, 0.85)); // không được cao hơn mức đang đặt
                     }
                     if (window.AntiAliasingManager && typeof window.AntiAliasingManager.setPerformanceTier === 'function') {
                         window.AntiAliasingManager.setPerformanceTier(2, typeof renderer !== 'undefined' ? renderer : null);
@@ -242,7 +242,7 @@
                 case 3:
                     // Cấp độ 3: Tối đa hóa hiệu năng (Ultra-Eco Mode)
                     if (typeof renderer !== 'undefined' && renderer) {
-                        renderer.setPixelRatio(0.75);
+                        renderer.setPixelRatio(Math.min(this.savedSettings.pixelRatio || 1, 0.75));
                     }
                     if (window.AntiAliasingManager && typeof window.AntiAliasingManager.setPerformanceTier === 'function') {
                         window.AntiAliasingManager.setPerformanceTier(3, typeof renderer !== 'undefined' ? renderer : null);

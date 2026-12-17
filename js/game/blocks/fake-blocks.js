@@ -876,7 +876,11 @@ window.FakeBlocksManager = {
 
     _createTileMesh: function (realTile) {
         this._ensureSharedFakeMats(realTile);
+        // clone() sẽ JSON.stringify userData (mesh, material, texture canvas) -> rất nặng, tạm bỏ ra
+        const realUserData = realTile.userData;
+        realTile.userData = {};
         const fakeTile = realTile.clone();
+        realTile.userData = realUserData;
         if (!fakeTile.userData) fakeTile.userData = {};
 
         for (let i = fakeTile.children.length - 1; i >= 0; i--) {

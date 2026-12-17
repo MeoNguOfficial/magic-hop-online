@@ -9,6 +9,14 @@
 window.TILE_CORNER_RADIUS = (typeof window.TILE_CORNER_RADIUS === 'number') ? window.TILE_CORNER_RADIUS : 0.45;
 
 
+// --- SỐ ĐOẠN BO GÓC THEO MỨC ĐỒ HOẠ (mobile dùng số đoạn thấp hơn, vẫn tăng dần theo mức đồ hoạ) ---
+window.getTileCurveSegments = function (quality, detailScale = 1.0) {
+    const base = { simple: 1, hd: 6, fhd: 12, qhd: 18, uhd: 24 }[quality] || 12;
+    const isMobile = (typeof window.IS_MOBILE !== 'undefined') ? window.IS_MOBILE : /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    const level = isMobile ? ({ simple: 1, hd: 3, fhd: 4, qhd: 6, uhd: 8 }[quality] || 4) : base;
+    return Math.max(1, Math.round(level * detailScale));
+};
+
 // Vẽ đường viền bo góc phẳng để dùng làm Shape cho Extrude và Shockwave
 function createRoundedRectShape(width, height, radius) {
     const shape = new THREE.Shape();
@@ -718,13 +726,6 @@ function getTileFromPool(forceNew = false) {
 
         if (!cachedTileGeo) {
             const tileShape = createRoundedRectShape(tileWidth, tileLength, window.TILE_CORNER_RADIUS);
-            let baseCurve = 12;
-            if (currentGraphicsQuality === 'simple') baseCurve = 1;
-            else if (currentGraphicsQuality === 'hd') baseCurve = 6;
-            else if (currentGraphicsQuality === 'fhd') baseCurve = 12;
-            else if (currentGraphicsQuality === 'qhd') baseCurve = 18;
-            else if (currentGraphicsQuality === 'uhd') baseCurve = 24;
-
             const bevelEnabled = currentBevelEnabled && (detailScale >= 0.3);
             const extrudeSettings = {
                 depth: currentTileThickness,
@@ -732,7 +733,7 @@ function getTileFromPool(forceNew = false) {
                 bevelThickness: currentBevelThickness * Math.min(1.0, detailScale),
                 bevelSize: currentBevelSize * Math.min(1.0, detailScale),
                 bevelSegments: Math.max(0, Math.round(currentBevelSegments * detailScale)),
-                curveSegments: Math.max(1, Math.round(12 * detailScale))
+                curveSegments: window.getTileCurveSegments(currentGraphicsQuality, detailScale)
             };
             cachedTileGeo = new THREE.ExtrudeGeometry(tileShape, extrudeSettings);
             cachedTileGeo.center();
@@ -778,8 +779,7 @@ function getTileFromPool(forceNew = false) {
             const shape = createRoundedRectShape(tileWidth + borderThickness, tileLength + borderThickness, cornerR);
             const hole = createRoundedRectShape(tileWidth - borderThickness, tileLength - borderThickness, Math.max(0, cornerR - borderThickness * 0.5));
             shape.holes.push(hole);
-            let baseCurve = currentGraphicsQuality === 'simple' ? 1 : (currentGraphicsQuality === 'hd' ? 6 : (currentGraphicsQuality === 'fhd' ? 12 : (currentGraphicsQuality === 'qhd' ? 18 : 24)));
-            cachedBorderGeo = new THREE.ShapeGeometry(shape, Math.max(1, Math.round(baseCurve * detailScale)));
+            cachedBorderGeo = new THREE.ShapeGeometry(shape, window.getTileCurveSegments(currentGraphicsQuality, detailScale));
         }
         if (!window.globalBorderMatCyan) {
             window.globalBorderMatCyan = new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -824,11 +824,10 @@ function getTileFromPool(forceNew = false) {
         const glowHeight = getCurrentGlowHeight();
         if (!cachedGlowGeo) {
             const tileShape = createRoundedRectShape(tileWidth, tileLength, window.TILE_CORNER_RADIUS);
-            let baseCurve = currentGraphicsQuality === 'simple' ? 1 : (currentGraphicsQuality === 'hd' ? 6 : (currentGraphicsQuality === 'fhd' ? 12 : (currentGraphicsQuality === 'qhd' ? 18 : 24)));
             const glowExtrudeSettings = {
                 depth: glowHeight,
                 bevelEnabled: false,
-                curveSegments: Math.max(1, Math.round(baseCurve * detailScale))
+                curveSegments: window.getTileCurveSegments(currentGraphicsQuality, detailScale)
             };
             cachedGlowGeo = new THREE.ExtrudeGeometry(tileShape, glowExtrudeSettings);
             cachedGlowGeo.center();

@@ -187,14 +187,7 @@ window.DashBlocksManager = {
         const cornerR = (window.TILE_CORNER_RADIUS !== undefined ? window.TILE_CORNER_RADIUS : 0.45);
         const tileShape = this.createRoundedRectShape(tileWidth, roundedLength, cornerR);
 
-        let baseCurve = 12;
-        if (quality === 'simple') baseCurve = 1;
-        else if (quality === 'hd') baseCurve = 6;
-        else if (quality === 'fhd') baseCurve = 12;
-        else if (quality === 'qhd') baseCurve = 18;
-        else if (quality === 'uhd') baseCurve = 24;
-
-        const curveSegments = Math.max(1, Math.round(baseCurve * dScale));
+        const curveSegments = window.getTileCurveSegments(quality, dScale);
         const bevelEnabled = (typeof currentBevelEnabled !== 'undefined' && currentBevelEnabled) && (dScale >= 0.3);
         const tileThickness = typeof currentTileThickness !== 'undefined' ? currentTileThickness : 0.5;
 
