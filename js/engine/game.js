@@ -3859,9 +3859,6 @@ function animate(rafTime) {
                 if (isAuto) {
                     ball.position.x = currentRunwayCenterX;
                     ballTargetX = currentRunwayCenterX;
-                } else if (isNat) {
-                    ball.position.x += (currentRunwayCenterX - ball.position.x) * Math.min(1.0, 25 * delta);
-                    ballTargetX = currentRunwayCenterX;
                 } else if (isAssist) {
                     ball.position.x += (currentRunwayCenterX - ball.position.x) * Math.min(1.0, 15 * delta);
                 }
@@ -3896,7 +3893,7 @@ function animate(rafTime) {
                             endDiffX = window.BotAssistManager.applyAssist(endDiffX, ball, dashTargetTile, currentTileScale, actualExitX);
                         }
 
-                        if (isAuto || isNat) {
+                        if (isAuto) {
                             ball.position.x = actualExitX;
                             ballTargetX = actualExitX;
                         }

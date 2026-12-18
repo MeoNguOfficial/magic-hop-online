@@ -14,6 +14,41 @@ window.AutoplayManager = {
         if (!this._progressEl) this._progressEl = document.getElementById('hold-progress');
     },
 
+    _pickDashOffset: function (minOff, maxOff, centerChance) {
+        if (Math.random() < centerChance) {
+            return (Math.random() - 0.5) * 0.14;
+        }
+        const sign = Math.random() < 0.5 ? -1 : 1;
+        return sign * (minOff + Math.random() * (maxOff - minOff));
+    },
+
+    _initDashNoise: function (tile) {
+        if (!tile || !tile.userData) return;
+        const ud = tile.userData;
+
+        // 85% xác suất lệch hẳn khỏi tâm, 15% đi gần tâm
+        if (ud.autoNoise === undefined) {
+            ud.autoNoise = this._pickDashOffset(0.16, 0.45, 0.15);
+        }
+        if (ud.dashExitNoise === undefined) {
+            ud.dashExitNoise = this._pickDashOffset(0.16, 0.45, 0.15);
+        }
+        // Điểm uốn giữa thân dash để đường lướt không bị thẳng đuột
+        if (ud.dashMidNoise === undefined) {
+            const avg = (ud.autoNoise + ud.dashExitNoise) * 0.5;
+            if (Math.random() < 0.85) {
+                // Ép lệch khỏi đường nối thẳng đầu-cuối (đảo chiều hoặc đẩy xa thêm)
+                const bendDir = Math.abs(avg) > 0.22
+                    ? -Math.sign(avg)
+                    : (Math.random() < 0.5 ? -1 : 1);
+                const rawMid = avg + bendDir * (0.28 + Math.random() * 0.35);
+                ud.dashMidNoise = Math.max(-0.48, Math.min(0.48, rawMid));
+            } else {
+                ud.dashMidNoise = avg;
+            }
+        }
+    },
+
     update: function (delta, tiles, currentTileIndex, isFalling, isFailTransition, jumpElapsedTime, flightTime, ball) {
         this._initDOM();
         this._result.targetX = null;
@@ -79,11 +114,13 @@ window.AutoplayManager = {
             const currentTile = tiles[currentTileIndex];
             const nextTile = tiles[currentTileIndex + 1];
 
-            // Nếu đang trong trạng thái Dash (lướt trên gạch dài), bóng bám sát trục X của dash tile hiện tại
+            // Nếu đang trong trạng thái Dash (lướt trên gạch dài)
             if (typeof window !== 'undefined' && window.isDashing) {
                 const dashTile = (typeof window.dashTargetTile !== 'undefined' && window.dashTargetTile) ? window.dashTargetTile : currentTile;
                 if (dashTile) {
                     let targetTileX = dashTile.position.x;
+                    let tRatio = 0;
+
                     if (dashTile.userData && dashTile.userData.isDashTile) {
                         const startZ = dashTile.userData.startZ !== undefined ? dashTile.userData.startZ : dashTile.position.z;
                         const exitZ = dashTile.userData.endZ !== undefined ? dashTile.userData.endZ : (dashTile.position.z - (dashTile.userData.dashLength || 0) / 2);
@@ -92,32 +129,50 @@ window.AutoplayManager = {
                             ? dashTile.position.x
                             : (dashTile.userData.exitX !== undefined ? dashTile.userData.exitX : dashTile.position.x);
 
-                        if (!dashTile.userData.isMoving && ball) {
+                        if (ball) {
                             const totalZDist = Math.max(0.001, startZ - exitZ);
-                            const tRatio = Math.max(0, Math.min(1, (startZ - ball.position.z) / totalZDist));
+                            tRatio = Math.max(0, Math.min(1, (startZ - ball.position.z) / totalZDist));
+                        }
+
+                        if (!dashTile.userData.isMoving && ball) {
                             targetTileX = startX + tRatio * (exitX - startX);
                         } else if (dashTile.userData.isMoving) {
                             targetTileX = dashTile.position.x;
                         }
                     }
 
-                    // Không thêm autoNoise hoặc kéo lệch khỏi đường runway khi đang lướt dash
-                    this._result.targetX = targetTileX;
+                    // Natural mode: lướt lệch tâm theo đường cong Quadratic Bezier
+                    let dashNoise = 0;
+                    if (isNat && dashTile.userData) {
+                        this._initDashNoise(dashTile);
+                        const startNoise = dashTile.userData.autoNoise || 0;
+                        const midNoise = dashTile.userData.dashMidNoise !== undefined ? dashTile.userData.dashMidNoise : startNoise;
+                        const exitNoise = dashTile.userData.dashExitNoise || 0;
+                        const invT = 1 - tRatio;
+                        dashNoise = (invT * invT * startNoise)
+                            + (2 * invT * tRatio * midNoise)
+                            + (tRatio * tRatio * exitNoise);
+                    }
+
+                    this._result.targetX = targetTileX + dashNoise;
                     return this._result;
                 }
             }
 
             if (nextTile) {
                 const isNextDash = nextTile.userData && nextTile.userData.isDashTile;
-                if (isNat && nextTile.userData.autoNoise === undefined) {
-                    // Với Dash Tile, không áp autoNoise để bóng vào mượt và bám đúng tâm lối vào startX
-                    nextTile.userData.autoNoise = isNextDash ? 0 : (Math.random() - 0.5) * 1.2;
+                if (isNat) {
+                    if (isNextDash) {
+                        this._initDashNoise(nextTile);
+                    } else if (nextTile.userData.autoNoise === undefined) {
+                        nextTile.userData.autoNoise = (Math.random() - 0.5) * 1.2;
+                    }
                 }
 
                 const endTargetX = (isNextDash && nextTile.userData.startX !== undefined)
                     ? (nextTile.userData.isMoving ? nextTile.position.x : nextTile.userData.startX)
                     : nextTile.position.x;
-                const endNoise = (isNat && !isNextDash) ? (nextTile.userData.autoNoise || 0) : 0;
+                const endNoise = isNat ? (nextTile.userData.autoNoise || 0) : 0;
                 const endX = endTargetX + endNoise;
 
                 let startX = endX;
@@ -126,7 +181,11 @@ window.AutoplayManager = {
                     const currentTileRefX = isCurrentDash
                         ? (currentTile.userData.isMoving ? currentTile.position.x : (currentTile.userData.exitX !== undefined ? currentTile.userData.exitX : currentTile.position.x))
                         : currentTile.position.x;
-                    const currentNoise = (isNat && !isCurrentDash) ? (currentTile.userData.autoNoise || 0) : 0;
+                    const currentNoise = isNat
+                        ? (isCurrentDash
+                            ? (currentTile.userData.dashExitNoise !== undefined ? currentTile.userData.dashExitNoise : (currentTile.userData.autoNoise || 0))
+                            : (currentTile.userData.autoNoise || 0))
+                        : 0;
                     startX = currentTileRefX + currentNoise;
                 } else if (ball) {
                     startX = ball.position.x;
@@ -145,7 +204,11 @@ window.AutoplayManager = {
                 const currentTileRefX = isCurrentDash
                     ? (currentTile.userData.isMoving ? currentTile.position.x : (currentTile.userData.exitX !== undefined ? currentTile.userData.exitX : currentTile.position.x))
                     : currentTile.position.x;
-                const currentNoise = (isNat && !isCurrentDash) ? (currentTile.userData.autoNoise || 0) : 0;
+                const currentNoise = isNat
+                    ? (isCurrentDash
+                        ? (currentTile.userData.dashExitNoise !== undefined ? currentTile.userData.dashExitNoise : (currentTile.userData.autoNoise || 0))
+                        : (currentTile.userData.autoNoise || 0))
+                    : 0;
                 this._result.targetX = currentTileRefX + currentNoise;
             }
         }
