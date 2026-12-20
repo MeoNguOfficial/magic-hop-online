@@ -150,11 +150,11 @@ let scoreBmSearchTimeout = null;
 function getAuthUser() {
     const raw = localStorage.getItem('auth_user');
     if (!raw) return {};
-    
+
     // 1. Thử parse trực tiếp dưới dạng JSON thông thường
     try {
         return JSON.parse(raw);
-    } catch (e) {}
+    } catch (e) { }
 
     // 2. Thử giải mã Base64 + URL-encoded
     try {
@@ -163,7 +163,7 @@ function getAuthUser() {
             decoded = decodeURIComponent(decoded);
         }
         return JSON.parse(decoded);
-    } catch (e) {}
+    } catch (e) { }
 
     // 3. Thử giải mã XOR dự phòng (MEO_ Cipher bảo mật của game)
     try {
@@ -181,7 +181,7 @@ function getAuthUser() {
             unxored = decodeURIComponent(unxored);
         }
         return JSON.parse(unxored);
-    } catch (e) {}
+    } catch (e) { }
 
     return {};
 }
@@ -328,6 +328,54 @@ if (sidebar && sidebarToggleBtn) {
         }
     });
 }
+
+// --- MOBILE MENU (drawer) + TOOLBAR MENU ---
+(function initMobileMenus() {
+    const drawer = document.getElementById('admin-sidebar');
+    const openBtn = document.getElementById('mobile-menu-btn');
+    const closeBtn = document.getElementById('mobile-menu-close');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const mq = window.matchMedia('(max-width: 767px)');
+
+    function setDrawer(open) {
+        if (!drawer) return;
+        drawer.classList.toggle('sidebar-open', open);
+        backdrop?.classList.toggle('show', open);
+        openBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    openBtn?.addEventListener('click', () => setDrawer(!drawer.classList.contains('sidebar-open')));
+    closeBtn?.addEventListener('click', () => setDrawer(false));
+    backdrop?.addEventListener('click', () => setDrawer(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setDrawer(false); closeToolbarMenus(); } });
+    mq.addEventListener?.('change', () => { setDrawer(false); closeToolbarMenus(); });
+    // Chọn tab xong thì tự đóng menu
+    document.querySelectorAll('.admin-tab-btn').forEach(b => b.addEventListener('click', () => { setDrawer(false); closeToolbarMenus(); }));
+
+    // Menu thao tác của từng tab quản lý (Thêm, Làm mới, ...) trên màn hình nhỏ
+    function closeToolbarMenus(except) {
+        document.querySelectorAll('.toolbar-actions.open').forEach(panel => {
+            if (panel === except) return;
+            panel.classList.remove('open');
+            panel.parentElement?.querySelector('.toolbar-menu-btn')?.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        const menuBtn = e.target.closest('.toolbar-menu-btn');
+        if (menuBtn) {
+            const panel = menuBtn.parentElement.querySelector('.toolbar-actions');
+            if (!panel) return;
+            const open = !panel.classList.contains('open');
+            closeToolbarMenus(open ? panel : null);
+            panel.classList.toggle('open', open);
+            menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            return;
+        }
+        // Bấm vào một thao tác trong menu hoặc ra ngoài: đóng menu
+        closeToolbarMenus();
+    });
+})();
 
 // --- MODAL OPEN/CLOSE ANIMATION (Windows-style) ---
 function openModal(modal) {
@@ -577,7 +625,7 @@ function initAdminAuthForm() {
                 if (user && (user.role === 'admin' || user.is_admin == 1 || user.is_admin === true || user.id === 1)) {
                     if (submitBtn) submitBtn.innerText = 'THÀNH CÔNG!';
                     initAdminAuthForm();
-checkAuth();
+                    checkAuth();
                 } else {
                     if (errorBox) {
                         errorBox.innerText = 'Tài khoản này không có quyền Admin! Vui lòng thử tài khoản khác.';
@@ -931,6 +979,189 @@ if (adminUserSearchInput) {
     });
 }
 
+// ==========================================================================
+// Expand / collapse row context (Users, Beatmaps)
+// ==========================================================================
+const CTX_ICONS = {
+    edit: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>',
+    trash: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>',
+    play: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>',
+    code: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>',
+    download: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>',
+    editSm: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>',
+    trashSm: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>',
+    dots: '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>',
+    chevron: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>'
+};
+
+function ctxText(vi, en) {
+    return (typeof activeLang !== 'undefined' && activeLang === 'en') ? en : vi;
+}
+
+// Nút lớn trong vùng context: { cls, color, icon, label, id, extraAttrs, primary, disabled, title }
+function buildCtxBtn(o) {
+    const classes = ['ctx-btn', `ctx-${o.color || 'cyan'}`, o.primary ? 'ctx-btn-primary' : '', o.cls || ''].filter(Boolean).join(' ');
+    const idAttr = o.id !== undefined ? ` data-id="${o.id}"` : '';
+    const dis = o.disabled ? ' disabled' : '';
+    const title = o.title ? ` title="${o.title}"` : '';
+    return `<button type="button" class="${classes}"${idAttr}${o.extraAttrs ? ' ' + o.extraAttrs : ''}${dis}${title}>
+        <span class="ctx-icon">${o.icon}</span><span class="ctx-label">${o.label}</span>
+    </button>`;
+}
+
+function buildRowChevron() {
+    return `<button type="button" class="row-chevron" aria-expanded="false" title="${ctxText('Thao tác', 'Actions')}">${CTX_ICONS.dots}</button>`;
+}
+
+// Vùng chi tiết nằm trong thẻ, mặc định thu gọn
+function buildRowDetail(innerHtml) {
+    return `<div class="row-detail"><div class="row-detail-wrap"><div class="row-detail-inner">${innerHtml}</div></div></div>`;
+}
+
+function ctxEsc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function ctxPad2(n) { return String(n).padStart(2, '0'); }
+
+function ctxFormatDate(v, withTime) {
+    if (!v) return '';
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return '';
+    const date = `${ctxPad2(d.getDate())}/${ctxPad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+    return withTime ? `${ctxPad2(d.getHours())}:${ctxPad2(d.getMinutes())} ${date}` : date;
+}
+
+// Màu bản quyền: tone-* (khai báo trong admin-style.css)
+// verified = xanh lá | free = cyan | copyright = đỏ | credit need = cam
+// may be copyright = vàng | may be copyright + credit recommend = tím | credit recommend = xanh dương
+function getCopyrightMeta(m) {
+    const isVerifiedFlag = m.verified === true || m.verified === 1 || m.verified === 'true' || m.verified === 'verified';
+    const raw = (m.copyright_status || '').trim();
+    const low = raw.toLowerCase();
+    const badges = [];
+
+    const isVerified = isVerifiedFlag || low.includes('verified');
+    if (isVerified) badges.push({ label: 'Verified', tone: 'green', title: ctxText('Đã xác minh (Verified)', 'Verified') });
+
+    let statusText = raw;
+    if (!raw && isVerifiedFlag) statusText = 'No copyright';
+    const sl = statusText.toLowerCase();
+
+    if (statusText && sl !== 'verified') {
+        if (/\bno copyright\b|\bno-copyright\b|\bfree\b|\bnone\b|không/.test(sl)) {
+            badges.push({ label: 'Free', tone: 'cyan', title: statusText });
+        } else if (sl.includes('may be') && sl.includes('credit')) {
+            badges.push({ label: statusText, tone: 'violet', title: statusText });
+        } else if (sl.includes('may be')) {
+            badges.push({ label: statusText, tone: 'yellow', title: statusText });
+        } else if (sl.includes('credit') && sl.includes('recommend')) {
+            badges.push({ label: statusText, tone: 'blue', title: statusText });
+        } else if (sl.includes('credit')) {
+            badges.push({ label: statusText, tone: 'orange', title: statusText });
+        } else if (sl.includes('copyright') || sl.includes('claimed')) {
+            badges.push({ label: sl.includes('claimed') ? 'Claimed' : statusText, tone: 'red', title: statusText });
+        } else {
+            badges.push({ label: statusText, tone: 'gray', title: statusText });
+        }
+    }
+
+    // Màu chủ đạo của thẻ: verified luôn xanh lá, còn lại theo trạng thái bản quyền
+    let tone = 'gray';
+    if (isVerified) tone = 'green';
+    else if (badges.length) tone = badges[badges.length - 1].tone;
+
+    const badgesHtml = badges.map(b =>
+        `<span class="pill pill-sm tone-${b.tone}" title="${ctxEsc(b.title)}">${b.tone === 'green' ? '✓ ' : ''}${ctxEsc(b.label)}</span>`
+    ).join('');
+    return { tone, badgesHtml };
+}
+
+// Lịch hiện/ẩn của beatmap (day_show / day_hide):
+// chưa tới ngày hiện -> hiện "Hiện: <ngày hiện>"; đã tới ngày hiện -> hiện "Ẩn: <ngày ẩn>"; qua ngày ẩn -> "Đã ẩn"
+function ctxParseDay(v) {
+    if (!v) return null;
+    const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function getBeatmapSchedule(m) {
+    const show = ctxParseDay(m.day_show || m.date_show);
+    const hide = ctxParseDay(m.day_hide || m.time_hide);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const days = (d) => Math.round((d - today) / 86400000);
+    const fmt = (d) => `${ctxPad2(d.getDate())}/${ctxPad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+
+    if (show && today < show) {
+        return {
+            tone: 'blue', text: `${ctxText('Hiện', 'Shows')}: ${fmt(show)}`,
+            title: ctxText(`Sẽ hiện sau ${days(show)} ngày`, `Shows in ${days(show)} day(s)`)
+        };
+    }
+    if (hide) {
+        if (today >= hide) {
+            return {
+                tone: 'gray', text: `${ctxText('Đã ẩn', 'Hidden')}: ${fmt(hide)}`,
+                title: ctxText('Đã qua ngày ẩn', 'Hide date has passed')
+            };
+        }
+        return {
+            tone: 'orange', text: `${ctxText('Ẩn', 'Hides')}: ${fmt(hide)}`,
+            title: ctxText(`Sẽ ẩn sau ${days(hide)} ngày`, `Hides in ${days(hide)} day(s)`)
+        };
+    }
+    return null;
+}
+
+function toggleExpandRow(row) {
+    const detail = row.querySelector('.row-detail');
+    if (!detail) return;
+    const open = !row.classList.contains('row-expanded');
+
+    // Chỉ cho phép 1 thẻ mở: đóng các thẻ khác trong cùng danh sách
+    if (open && row.parentElement) {
+        row.parentElement.querySelectorAll('.expandable-row.row-expanded').forEach(other => {
+            if (other === row) return;
+            other.classList.remove('row-expanded');
+            other.querySelector('.row-detail')?.classList.remove('open');
+            other.querySelector('.row-chevron')?.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    row.classList.toggle('row-expanded', open);
+    detail.classList.toggle('open', open);
+    row.querySelector('.row-chevron')?.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+// Trả về true nếu click này là thao tác expand/collapse
+function handleRowExpandClick(e) {
+    const row = e.target.closest('.expandable-row');
+    if (!row) return false;
+    if (e.target.closest('.row-detail')) return false;
+    if (!e.target.closest('.card-main')) return false;
+    // Click vào link/input/nút khác (không phải nút ⋮) thì không toggle
+    const interactive = e.target.closest('a, input, select, textarea, button:not(.row-chevron)');
+    if (interactive && row.contains(interactive)) return false;
+    toggleExpandRow(row);
+    return true;
+}
+
+function bindRowExpandDelegation(tbody) {
+    if (!tbody || tbody._rowExpandBound) return;
+    tbody._rowExpandBound = true;
+    tbody.addEventListener('click', handleRowExpandClick);
+}
+
+// Chỉ thay icon (giữ nguyên label) cho nút nghe thử
+function setPreviewBtnIcon(btn, svgHtml) {
+    const holder = btn.querySelector('.ctx-icon');
+    if (holder) holder.innerHTML = svgHtml;
+    else btn.innerHTML = svgHtml;
+}
+
 async function loadUsers(page = 1) {
     const tbody = document.getElementById('table-users-body');
     if (!tbody) return;
@@ -975,44 +1206,68 @@ async function loadUsers(page = 1) {
             else statusHtml = `<span class="text-green-400 font-bold">${t('admin_status_active')}</span>`;
 
             const isSelf = u.id == getAuthUser()?.id;
-            const deleteBtnHtml = isSelf 
-                ? `<span class="text-gray-500 cursor-not-allowed select-none opacity-50 text-xs px-1 inline-block align-middle" title="${activeLang === 'vi' ? 'Không thể tự xóa chính mình' : 'Cannot delete yourself'}">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                   </span>` 
-                : `<button class="text-red-400 hover:text-red-300 btn-delete-user inline-block align-middle hover:scale-110 transition-transform" data-id="${u.id}" title="${t('admin_action_delete') || 'Delete'}">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                   </button>`;
+            const editLabel = t('admin_action_edit') || ctxText('Sửa', 'Edit');
+            const delLabel = t('admin_action_delete') || ctxText('Xóa', 'Delete');
+            const displayName = u.realname || u.username || u.name || '';
+            const initial = (String(displayName).trim().charAt(0) || '?').toUpperCase();
+            const roleTone = isAdmin ? 'pink' : 'cyan';
+            const roleText = isAdmin ? t('admin_role_admin') : t('admin_role_user');
+            let stTone = 'green', stText = t('admin_status_active');
+            if (isBanned) { stTone = 'red'; stText = t('admin_status_banned'); }
+            else if (!isActived) { stTone = 'yellow'; stText = 'Inactive'; }
 
-            tbody.innerHTML += `
-                        <tr class="hover:bg-cyan-950/30 transition-colors">
-                            <td class="p-4 border-b border-cyan-500/10">${offset + index}</td>
-                            <td class="p-4 border-b border-cyan-500/10 font-bold">${u.realname || u.username || u.name}</td>
-                            <td class="p-4 border-b border-cyan-500/10 text-gray-400">${u.email}</td>
-                            <td class="p-4 border-b border-cyan-500/10">${roleHtml} <br> <span class="text-[10px]">${statusHtml}</span></td>
-                            <td class="p-4 border-b border-cyan-500/10 text-gray-500">${new Date(u.created_at).toLocaleDateString()}</td>
-                            <td class="p-4 border-b border-cyan-500/10 text-right space-x-3">
-                                <button class="text-cyan-400 hover:text-cyan-300 btn-edit-user inline-block align-middle hover:scale-110 transition-transform" data-id="${u.id}" title="${t('admin_action_edit') || 'Edit'}">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
-                                    </svg>
-                                </button>
-                                ${deleteBtnHtml}
-                            </td>
-                        </tr>
-                    `;
+            const delBtn = isSelf
+                ? `<button type="button" class="mini-btn tone-red" disabled title="${activeLang === 'vi' ? 'Không thể tự xóa chính mình' : 'Cannot delete yourself'}">${CTX_ICONS.trashSm}<span>${delLabel}</span></button>`
+                : `<button type="button" class="mini-btn tone-red btn-delete-user" data-id="${u.id}" title="${delLabel}">${CTX_ICONS.trashSm}<span>${delLabel}</span></button>`;
+
+            const infoHtml = `<div class="info-grid">
+                <div><span>ID</span><b>#${ctxEsc(u.id)}</b></div>
+                <div><span>${ctxText('Tên đăng nhập', 'Username')}</span><b>${ctxEsc(u.username || u.name || '-')}</b></div>
+                <div class="info-wide"><span>Email</span><b>${ctxEsc(u.email || '-')}</b></div>
+                <div><span>${ctxText('Ngày tạo', 'Created')}</span><b>${ctxEsc(ctxFormatDate(u.created_at, true) || '-')}</b></div>
+            </div>`;
+
+            tbody.insertAdjacentHTML('beforeend', `
+                <div class="admin-card user-card expandable-row tone-cyan">
+                    <div class="card-main">
+                        <div class="card-top">
+                            <span class="idx-badge">#${ctxPad2(offset + index)}</span>
+                            <span class="pill pill-dot tone-${stTone}">${ctxEsc(stText)}</span>
+                        </div>
+                        <div class="user-head">
+                            <div class="avatar tone-${roleTone}">${ctxEsc(initial)}</div>
+                            <div class="min-w-0">
+                                <div class="user-name">${ctxEsc(displayName)}</div>
+                                <div class="user-email">${ctxEsc(u.email || '')}</div>
+                            </div>
+                        </div>
+                        <div><span class="pill pill-sm tone-${roleTone}">${ctxEsc(roleText)}</span></div>
+                        <div class="card-foot">
+                            <span class="card-date">${ctxEsc(ctxFormatDate(u.created_at))}</span>
+                            <div class="card-actions">
+                                <button type="button" class="mini-btn tone-cyan btn-edit-user" data-id="${u.id}" title="${editLabel}">${CTX_ICONS.editSm}<span>${editLabel}</span></button>
+                                ${delBtn}
+                                ${buildRowChevron()}
+                            </div>
+                        </div>
+                    </div>
+                    ${buildRowDetail(infoHtml)}
+                </div>
+            `);
         });
 
         const usersPageInfoEl = document.getElementById('users-page-info');
         if (usersPageInfoEl) usersPageInfoEl.innerText = `${currentUsersPage} / ${lastPage}`;
-        
+
         const btnPrevEl = document.getElementById('btn-prev-users');
         const btnNextEl = document.getElementById('btn-next-users');
         if (btnPrevEl) btnPrevEl.disabled = currentUsersPage <= 1;
         if (btnNextEl) btnNextEl.disabled = currentUsersPage >= lastPage;
 
+        bindRowExpandDelegation(tbody);
         attachUserEvents();
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-400">${t('admin_failed_load')}</td></tr>`;
+        tbody.innerHTML = `<div class="admin-empty text-red-400">${t('admin_failed_load')}</div>`;
     }
 }
 
@@ -1093,7 +1348,7 @@ addUserForm?.addEventListener('submit', async (e) => {
 function openEditUserModal(id) {
     const user = globalUsersList.find(u => u.id == id);
     if (!user) return;
-    
+
     const editIdEl = document.getElementById('edit-user-id');
     const editUsernameEl = document.getElementById('edit-user-username');
     const editRealnameEl = document.getElementById('edit-user-realname');
@@ -1113,7 +1368,7 @@ function openEditUserModal(id) {
     if (editAdminEl) editAdminEl.checked = (user.is_admin == 1 || user.is_admin === true || user.is_admin === "1");
     if (editActivedEl) editActivedEl.checked = user.is_actived === undefined ? true : (user.is_actived == 1 || user.is_actived === true || user.is_actived === "1");
     if (editBannedEl) editBannedEl.checked = (user.is_banned == 1 || user.is_banned === true || user.is_banned === "1");
-    
+
     document.getElementById('edit-user-error')?.classList.add('hidden');
     openModal(editUserModal);
 }
@@ -1326,7 +1581,7 @@ async function loadBeatmaps() {
         populateAdminFilterDropdowns();
         renderAdminBeatmapsTable();
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-red-400">${t('admin_failed_load')}</td></tr>`;
+        tbody.innerHTML = `<div class="admin-empty text-red-400">${t('admin_failed_load')}</div>`;
     }
 }
 
@@ -1418,12 +1673,12 @@ async function loadMoreBeatmapsFromAPI() {
  * Xem song-selector.js để biết chi tiết về tham số.
  */
 function initSearchableFilterDropdown(cfg) {
-    const btn      = document.getElementById(cfg.btnId);
+    const btn = document.getElementById(cfg.btnId);
     const dropdown = document.getElementById(cfg.dropdownId);
     const searchEl = document.getElementById(cfg.searchId);
-    const listEl   = document.getElementById(cfg.listId);
-    const hidden   = document.getElementById(cfg.hiddenId);
-    const labelEl  = document.getElementById(cfg.labelId);
+    const listEl = document.getElementById(cfg.listId);
+    const hidden = document.getElementById(cfg.hiddenId);
+    const labelEl = document.getElementById(cfg.labelId);
     if (!btn || !dropdown || !searchEl || !listEl || !hidden || !labelEl) return;
 
     btn.addEventListener('click', (e) => {
@@ -1485,7 +1740,7 @@ function initSearchableFilterDropdown(cfg) {
         if (typeof cfg.onSelect === 'function') cfg.onSelect(value);
     }
 
-    btn._updateItems = function(items) {
+    btn._updateItems = function (items) {
         hidden.dataset.allItems = JSON.stringify(items);
         renderList(searchEl.value);
     };
@@ -1497,7 +1752,7 @@ function initSearchableFilterDropdown(cfg) {
 }
 
 let _adminFilterArtistInited = false;
-let _adminFilterGenreInited  = false;
+let _adminFilterGenreInited = false;
 
 function populateAdminFilterDropdowns() {
     let artists, genres, copyrights;
@@ -1505,12 +1760,12 @@ function populateAdminFilterDropdowns() {
     // Ưu tiên dùng filter_options từ API (toàn bộ DB) nếu có
     if (window.adminApiFilterOptions) {
         artists = (window.adminApiFilterOptions.artists || []).filter(a => a && a !== 'Unknown').map(a => a.trim()).sort();
-        genres  = (window.adminApiFilterOptions.genres  || []).filter(g => g).map(g => g.trim()).sort();
+        genres = (window.adminApiFilterOptions.genres || []).filter(g => g).map(g => g.trim()).sort();
         copyrights = (window.adminApiFilterOptions.copyright_statuses || window.adminApiFilterOptions.copyrights || []).filter(c => c).map(c => c.trim());
     } else {
         // Fallback: scan local globalBeatmapsList (chưa có dữ liệu API)
         const artistSet = new Set();
-        const genreSet  = new Set();
+        const genreSet = new Set();
         const copyrightSet = new Set();
         globalBeatmapsList.forEach(m => {
             if (m.artist && m.artist !== 'Unknown') artistSet.add(m.artist.trim());
@@ -1520,7 +1775,7 @@ function populateAdminFilterDropdowns() {
             if (cp) copyrightSet.add(cp);
         });
         artists = Array.from(artistSet).sort();
-        genres  = Array.from(genreSet).sort();
+        genres = Array.from(genreSet).sort();
         copyrights = Array.from(copyrightSet).sort();
     }
 
@@ -1531,7 +1786,8 @@ function populateAdminFilterDropdowns() {
         const defaultOptions = [
             { value: '', text: 'BẢN QUYỀN: TẤT CẢ' },
             { value: 'free', text: 'MIỄN PHÍ / KHÔNG BẢN QUYỀN' },
-            { value: 'claimed', text: 'CÓ BẢN QUYỀN' }
+            { value: 'claimed', text: 'CÓ BẢN QUYỀN' },
+            { value: 'Verified', text: 'VERIFIED' }
         ];
         copyrightSelect.innerHTML = '';
         defaultOptions.forEach(optData => {
@@ -1544,7 +1800,7 @@ function populateAdminFilterDropdowns() {
         if (Array.isArray(copyrights)) {
             copyrights.forEach(cp => {
                 const lower = cp.toLowerCase();
-                if (lower !== 'free' && lower !== 'claimed' && lower !== 'no copyright' && lower !== 'không bản quyền' && lower !== 'none') {
+                if (lower !== 'free' && lower !== 'claimed' && lower !== 'verified' && lower !== 'no copyright' && lower !== 'không bản quyền' && lower !== 'none') {
                     const opt = document.createElement('option');
                     opt.value = cp;
                     opt.textContent = cp.toUpperCase();
@@ -1560,13 +1816,13 @@ function populateAdminFilterDropdowns() {
         _adminFilterArtistInited = true;
         if (typeof initSearchableFilterDropdown === 'function') {
             initSearchableFilterDropdown({
-                btnId:      'admin-filter-artist-btn',
+                btnId: 'admin-filter-artist-btn',
                 dropdownId: 'admin-filter-artist-dropdown',
-                searchId:   'admin-filter-artist-search',
-                listId:     'admin-filter-artist-list',
-                hiddenId:   'admin-filter-artist',
-                labelId:    'admin-filter-artist-label',
-                allLabel:   'TẤT CẢ CA SĨ',
+                searchId: 'admin-filter-artist-search',
+                listId: 'admin-filter-artist-list',
+                hiddenId: 'admin-filter-artist',
+                labelId: 'admin-filter-artist-label',
+                allLabel: 'TẤT CẢ CA SĨ',
                 onSelect: (value) => {
                     window.adminSelectedArtist = value;
                     loadBeatmaps();
@@ -1578,13 +1834,13 @@ function populateAdminFilterDropdowns() {
         _adminFilterGenreInited = true;
         if (typeof initSearchableFilterDropdown === 'function') {
             initSearchableFilterDropdown({
-                btnId:      'admin-filter-genre-btn',
+                btnId: 'admin-filter-genre-btn',
                 dropdownId: 'admin-filter-genre-dropdown',
-                searchId:   'admin-filter-genre-search',
-                listId:     'admin-filter-genre-list',
-                hiddenId:   'admin-filter-genre',
-                labelId:    'admin-filter-genre-label',
-                allLabel:   'TẤT CẢ THỂ LOẠI',
+                searchId: 'admin-filter-genre-search',
+                listId: 'admin-filter-genre-list',
+                hiddenId: 'admin-filter-genre',
+                labelId: 'admin-filter-genre-label',
+                allLabel: 'TẤT CẢ THỂ LOẠI',
                 onSelect: (value) => {
                     window.adminSelectedGenre = value;
                     loadBeatmaps();
@@ -1595,9 +1851,9 @@ function populateAdminFilterDropdowns() {
 
     // Cập nhật danh sách items vào dropdown
     const artistBtn = document.getElementById('admin-filter-artist-btn');
-    const genreBtn  = document.getElementById('admin-filter-genre-btn');
+    const genreBtn = document.getElementById('admin-filter-genre-btn');
     if (artistBtn && artistBtn._updateItems) artistBtn._updateItems(artists);
-    if (genreBtn  && genreBtn._updateItems)  genreBtn._updateItems(genres);
+    if (genreBtn && genreBtn._updateItems) genreBtn._updateItems(genres);
 }
 
 function loadPreviousBeatmapsFromMemory() {
@@ -1732,7 +1988,7 @@ async function loadTopScoresForBeatmap(beatmap) {
     currentScoreBeatmapId = beatmap.id;
     const scoreTitleEl = document.getElementById('admin-score-selected-title');
     if (scoreTitleEl) scoreTitleEl.innerText = `Scores: ${beatmap.title || beatmap.name}`;
-    
+
     document.getElementById('admin-score-empty')?.classList.add('hidden');
     document.getElementById('admin-score-table')?.classList.remove('hidden');
     document.getElementById('admin-score-refresh-btn')?.classList.remove('hidden');
@@ -1859,7 +2115,7 @@ function renderAdminScoresTable() {
 
     visibleScores.forEach((s, index) => {
         const absoluteIndex = adminScoreRenderStartIndex + index;
-        
+
         let scoreDisplay;
         if (mode === 'easy') {
             scoreDisplay = `<span class="text-green-400 font-bold" title="Easy Score">${formatScoreDisplay(s.easy_mode_score ?? 0)}</span>`;
@@ -1917,68 +2173,42 @@ const scoreRefreshBtn = document.getElementById('admin-score-refresh-btn');
 if (scoreRefreshBtn) scoreRefreshBtn.addEventListener('click', () => { if (currentScoreBeatmapId) { const map = globalBeatmapsList.find(m => m.id === currentScoreBeatmapId); if (map) loadTopScoresForBeatmap(map); } });
 
 function buildAdminBeatmapRowHtml(m, absoluteIndex) {
-    const statusClass = m.is_available ? 'text-green-400' : 'text-gray-500';
-    const statusText = m.is_available ? t('admin_status_active') : t('admin_status_hidden');
+    const cp = getCopyrightMeta(m);
+    const available = Boolean(m.is_available);
+    const statusText = available ? t('admin_status_active') : t('admin_status_hidden');
+    const title = m.title || m.name || 'Untitled';
+    const updated = ctxFormatDate(m.updated_at || m.created_at, true);
+    const sched = getBeatmapSchedule(m);
 
-    const isMVerified = m.verified === true || m.verified === 1 || m.verified === 'true' || m.verified === 'verified';
-    let cpStatus = m.copyright_status || '';
-    if (!cpStatus && isMVerified) {
-        cpStatus = 'No copyright';
-    }
-    const lowerCp = cpStatus.toLowerCase();
-    let cpBadge = '';
-    if (isMVerified) {
-        cpBadge += `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30" title="Đã xác minh (Verified)">✓ Verified</span> `;
-    }
-    if (cpStatus) {
-        if (lowerCp.includes('no') || lowerCp.includes('free') || lowerCp.includes('không')) {
-            cpBadge += `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" title="Bản quyền: ${cpStatus}">Free</span>`;
-        } else {
-            cpBadge += `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30" title="Bản quyền: ${cpStatus}">Claimed</span>`;
-        }
-    }
-
+    const ctxHtml =
+        buildCtxBtn({ cls: 'btn-preview-beatmap', color: 'green', icon: CTX_ICONS.play, label: 'Nghe thử', id: m.id, primary: true, extraAttrs: `data-url="${ctxEsc(m.file_url || m.url)}"` }) +
+        buildCtxBtn({ cls: 'btn-edit-in-editor', color: 'purple', icon: CTX_ICONS.code, label: 'Beat Editor', id: m.id, title: 'Sửa nhịp trong Beat Editor' }) +
+        buildCtxBtn({ cls: 'btn-edit-beatmap', color: 'cyan', icon: CTX_ICONS.edit, label: 'Sửa', id: m.id }) +
+        buildCtxBtn({ cls: 'btn-export-beatmap', color: 'yellow', icon: CTX_ICONS.download, label: 'Xuất JSON', id: m.id }) +
+        buildCtxBtn({ cls: 'btn-delete-beatmap', color: 'red', icon: CTX_ICONS.trash, label: 'Xóa', id: m.id });
     return `
-        <tr class="hover:bg-cyan-950/30 transition-colors">
-            <td class="p-4 border-b border-cyan-500/10">${absoluteIndex + 1}</td>
-            <td class="p-4 border-b border-cyan-500/10">
-                <div class="font-bold text-white flex items-center gap-2 flex-wrap">
-                    <span>${m.title || m.name || 'Untitled'}</span>
-                    ${cpBadge}
+        <div class="admin-card bm-card expandable-row tone-${cp.tone}">
+            <div class="card-main bm-main">
+                <span class="idx-badge">#${ctxPad2(absoluteIndex + 1)}</span>
+                <div class="bm-info">
+                    <div class="bm-title-line">
+                        <span class="bm-title">${ctxEsc(title)}</span>
+                        ${cp.badgesHtml}
+                    </div>
+                    <div class="bm-meta">
+                        <span class="bm-artist">${ctxEsc(m.artist || 'Unknown')}</span>
+                        ${m.genre ? `<span class="tag">${ctxEsc(m.genre)}</span>` : ''}
+                        ${sched ? `<span class="pill pill-sm tone-${sched.tone}" title="${ctxEsc(sched.title)}"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"></path></svg>${ctxEsc(sched.text)}</span>` : ''}
+                        ${updated ? `<span class="bm-updated"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2"></circle><path stroke-linecap="round" stroke-width="2" d="M12 7v5l3 2"></path></svg>${ctxText('Cập nhật', 'Updated')}: ${ctxEsc(updated)}</span>` : ''}
+                    </div>
                 </div>
-                ${m.genre ? `<div class="text-[11px] text-gray-500 mt-0.5 font-orbitron">${m.genre}</div>` : ''}
-            </td>
-            <td class="p-4 border-b border-cyan-500/10 text-gray-400">${m.artist || 'Unknown'}</td>
-            <td class="p-4 border-b border-cyan-500/10 ${statusClass}">${statusText}</td>
-            <td class="p-4 border-b border-cyan-500/10 text-right space-x-3">
-                <button class="text-green-400 hover:text-green-300 btn-preview-beatmap inline-block align-middle hover:scale-110 transition-transform" data-id="${m.id}" data-url="${m.file_url || m.url}" title="${t('admin_action_preview') || 'Nghe thử'}">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </button>
-                <button class="text-purple-400 hover:text-purple-300 btn-edit-in-editor inline-block align-middle hover:scale-110 transition-transform" data-id="${m.id}" title="Sửa nhịp trong Beat Editor">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
-                    </svg>
-                </button>
-                <button class="text-cyan-400 hover:text-cyan-300 btn-edit-beatmap inline-block align-middle hover:scale-110 transition-transform" data-id="${m.id}" title="${t('admin_action_edit') || 'Edit'}">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
-                    </svg>
-                </button>
-                <button class="text-yellow-400 hover:text-yellow-300 btn-export-beatmap inline-block align-middle hover:scale-110 transition-transform" data-id="${m.id}" title="${t('admin_action_export_json') || 'Export JSON'}">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-                    </svg>
-                </button>
-                <button class="text-red-400 hover:text-red-300 btn-delete-beatmap inline-block align-middle hover:scale-110 transition-transform" data-id="${m.id}" title="${t('admin_action_delete') || 'Delete'}">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                    </svg>
-                </button>
-            </td>
-        </tr>
+                <div class="bm-right">
+                    <span class="pill pill-dot ${available ? 'tone-green' : 'tone-gray'}">${ctxEsc(statusText)}</span>
+                    ${buildRowChevron()}
+                </div>
+            </div>
+            ${buildRowDetail(`<div class="ctx-grid">${ctxHtml}</div>`)}
+        </div>
     `;
 }
 
@@ -1987,6 +2217,8 @@ function bindAdminBeatmapsTableDelegation(tbody) {
     tbody._bmDelegationBound = true;
 
     tbody.addEventListener('click', async (e) => {
+        if (handleRowExpandClick(e)) return;
+
         const previewBtn = e.target.closest('.btn-preview-beatmap');
         if (previewBtn) {
             const url = previewBtn.getAttribute('data-url');
@@ -2000,7 +2232,7 @@ function bindAdminBeatmapsTableDelegation(tbody) {
                     currentPreviewAudio.pause();
                     previewBtn.classList.remove('text-blue-400');
                     previewBtn.classList.add('text-green-400');
-                    previewBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                    setPreviewBtnIcon(previewBtn, `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`);
                     return;
                 }
             }
@@ -2012,12 +2244,12 @@ function bindAdminBeatmapsTableDelegation(tbody) {
             if (currentPreviewBtn) {
                 currentPreviewBtn.classList.remove('text-blue-400');
                 currentPreviewBtn.classList.add('text-green-400');
-                currentPreviewBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                setPreviewBtnIcon(currentPreviewBtn, `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`);
             }
 
             currentPreviewBtn = previewBtn;
             try {
-                previewBtn.innerHTML = `<svg class="w-4 h-4 text-current magic-loader shrink-0" viewBox="25 25 50 50" fill="none"><circle class="loader-track" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4" stroke-opacity="0.25"></circle><circle class="loader-path" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4" stroke-linecap="round"></circle><circle class="loader-core" r="4" cy="50" cx="50" fill="currentColor"></circle></svg>`;
+                setPreviewBtnIcon(previewBtn, `<svg class="w-4 h-4 text-current magic-loader shrink-0" viewBox="25 25 50 50" fill="none"><circle class="loader-track" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4" stroke-opacity="0.25"></circle><circle class="loader-path" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4" stroke-linecap="round"></circle><circle class="loader-core" r="4" cy="50" cx="50" fill="currentColor"></circle></svg>`);
 
                 let playUrl = url;
                 if (typeof window.getCachedAudioUrl === 'function') {
@@ -2030,19 +2262,19 @@ function bindAdminBeatmapsTableDelegation(tbody) {
                 currentPreviewAudio.addEventListener('ended', () => {
                     previewBtn.classList.remove('text-blue-400');
                     previewBtn.classList.add('text-green-400');
-                    previewBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                    setPreviewBtnIcon(previewBtn, `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`);
                 });
 
                 await currentPreviewAudio.play();
 
                 previewBtn.classList.remove('text-green-400');
                 previewBtn.classList.add('text-blue-400');
-                previewBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                setPreviewBtnIcon(previewBtn, `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`);
                 if (typeof logToConsole === 'function') logToConsole(`Đang phát: ${url}`, 'success');
             } catch (error) {
                 console.error("Preview play error:", error);
                 if (typeof logToConsole === 'function') logToConsole('Không thể phát nhạc.', 'error');
-                previewBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                setPreviewBtnIcon(previewBtn, `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`);
             }
             return;
         }
@@ -2625,7 +2857,7 @@ document.getElementById('admin-beatmap-add-form')?.addEventListener('submit', as
 function openEditBeatmapModal(id) {
     const bm = globalBeatmapsList.find(m => m.id == id);
     if (!bm) return;
-    
+
     const editBmIdEl = document.getElementById('edit-bm-id');
     const editBmNameEl = document.getElementById('edit-bm-name');
     const editBmArtistEl = document.getElementById('edit-bm-artist');
@@ -2662,7 +2894,7 @@ function openEditBeatmapModal(id) {
     const editBmDayHideEl = document.getElementById('edit-bm-day-hide');
     if (editBmDayShowEl) editBmDayShowEl.value = bm.day_show || bm.date_show || '';
     if (editBmDayHideEl) editBmDayHideEl.value = bm.day_hide || bm.time_hide || '';
-    
+
     document.getElementById('edit-bm-error')?.classList.add('hidden');
     openModal(editBmModal);
 }
@@ -2822,17 +3054,16 @@ async function loadAdminChatPaneRooms() {
             };
             const statusStyle = statusStyles[room.status] || 'bg-zinc-800 text-gray-400 border-zinc-700';
 
-            div.className = `p-2.5 rounded-lg cursor-pointer border transition-all text-left group flex flex-col gap-1 ${
-                isActive 
-                ? 'bg-cyan-900/40 border-cyan-500/60 shadow-[0_0_8px_rgba(6,182,212,0.2)]' 
-                : 'bg-black/60 border-pink-500/10 hover:border-pink-500/40'
-            }`;
+            div.className = `p-2.5 rounded-lg cursor-pointer border transition-all text-left group flex flex-col gap-1 ${isActive
+                    ? 'bg-cyan-900/40 border-cyan-500/60 shadow-[0_0_8px_rgba(6,182,212,0.2)]'
+                    : 'bg-black/60 border-pink-500/10 hover:border-pink-500/40'
+                }`;
 
             div.innerHTML = `
                 <div class="flex justify-between items-center gap-2">
                     <span class="text-[8px] px-1 py-0.2 rounded border ${statusStyle} font-orbitron uppercase shrink-0">${room.status}</span>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="text-[10px] text-gray-500 font-orbitron text-right">${new Date(room.updated_at || Date.now()).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                        <span class="text-[10px] text-gray-500 font-orbitron text-right">${new Date(room.updated_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         <button class="btn-delete-chatroom text-[10px] text-red-500/60 hover:text-red-400 hover:scale-110 transition-all font-bold px-1" data-room-id="${room.id}" title="Xóa phòng chat này">🗑️</button>
                     </div>
                 </div>
@@ -2870,7 +3101,7 @@ async function deleteChatRoomAdmin(roomId, title) {
             try {
                 await ApiService.deleteChatRoom(roomId);
                 logToConsole(`Đã xóa phòng chat hỗ trợ #${roomId} (${title})`, 'success');
-                
+
                 // Nếu phòng bị xóa đang là phòng mở hiện tại thì dọn dẹp khung chat bên phải
                 if (currentAdminActiveRoomId == roomId) {
                     currentAdminActiveRoomId = null;
@@ -2887,7 +3118,7 @@ async function deleteChatRoomAdmin(roomId, title) {
                     document.getElementById('admin-chat-pane-status-select')?.classList.add('hidden');
                     document.getElementById('admin-chat-send-form')?.classList.add('hidden');
                 }
-                
+
                 // Làm mới lại hàng đợi danh sách phòng chat
                 loadAdminChatPaneRooms();
             } catch (err) {
@@ -2943,7 +3174,7 @@ async function loadAdminActiveMessages() {
         const res = await ApiService.getChatRoom(currentAdminActiveRoomId);
         const roomData = res.data?.data || res.data;
         let messages = roomData?.messages || [];
-        
+
         // Giải bọc nếu Laravel bọc collection tin nhắn vào .data
         if (messages && messages.data && Array.isArray(messages.data)) {
             messages = messages.data;
@@ -2963,11 +3194,11 @@ async function loadAdminActiveMessages() {
         messagesArea.innerHTML = '';
         messages.forEach(msg => {
             const isMe = msg.user_id === currentUserId || msg.sender_id === currentUserId;
-            
+
             // Xác định đối tượng gửi (sender hoặc user dự phòng)
             const senderObj = msg.sender || msg.user;
             const isSenderAdmin = senderObj?.role === 'admin' || senderObj?.is_admin === 1 || senderObj?.is_admin === true;
-            
+
             let senderName = '';
             let bubbleStyle = '';
 
@@ -3093,10 +3324,10 @@ if (adminChatSendForm && !adminChatSendForm.dataset.listenerAttached) {
 
             await ApiService.sendChatMessage(currentAdminActiveRoomId, payload);
             setSubmitButtonState(btnSubmit, 'success', { text: 'ĐÃ GỬI!', delay: 600 });
-            
+
             if (input) input.value = '';
             clearAdminChatImageUploader();
-            
+
             await loadAdminActiveMessages();
             loadAdminChatPaneRooms(); // Làm mới hiển thị dòng chat xem trước bên trái
         } catch (err) {
@@ -3150,7 +3381,7 @@ function clearAdminChatImageUploader() {
     const uploader = document.getElementById('admin-chat-file-uploader');
     const previewZone = document.getElementById('admin-chat-image-preview-zone');
     const previewImg = document.getElementById('img-admin-chat-preview');
-    
+
     if (uploader) uploader.value = '';
     if (previewZone) previewZone.classList.add('hidden');
     if (previewImg) {
@@ -3243,7 +3474,7 @@ btnConsoleSend?.addEventListener('click', async () => {
         await handleCommand(val);
         commandHistory.push(val);
         historyIndex = commandHistory.length;
-        
+
         if (consoleInput) consoleInput.value = '';
         if (btnConsoleSend) btnConsoleSend.disabled = false;
         consoleInput?.focus();
@@ -3340,19 +3571,19 @@ function initAdminFilters() {
     if (clearBtn) {
         clearBtn.addEventListener('click', () => {
             window.adminSelectedArtist = '';
-            window.adminSelectedGenre  = '';
+            window.adminSelectedGenre = '';
             window.adminSelectedCopyright = '';
 
             // Reset custom searchable dropdowns
             const artistBtn = document.getElementById('admin-filter-artist-btn');
-            const genreBtn  = document.getElementById('admin-filter-genre-btn');
+            const genreBtn = document.getElementById('admin-filter-genre-btn');
             if (artistBtn && artistBtn._setValue) artistBtn._setValue('', 'TẤT CẢ CA SĨ');
-            if (genreBtn  && genreBtn._setValue)  genreBtn._setValue('', 'TẤT CẢ THỂ LOẠI');
+            if (genreBtn && genreBtn._setValue) genreBtn._setValue('', 'TẤT CẢ THỂ LOẠI');
             // Reset hidden inputs directly
             const artistHidden = document.getElementById('admin-filter-artist');
-            const genreHidden  = document.getElementById('admin-filter-genre');
+            const genreHidden = document.getElementById('admin-filter-genre');
             if (artistHidden) artistHidden.value = '';
-            if (genreHidden)  genreHidden.value  = '';
+            if (genreHidden) genreHidden.value = '';
 
             if (copyrightSelect) copyrightSelect.value = '';
             loadBeatmaps();
@@ -3365,7 +3596,7 @@ function initAdminScoreTabs() {
     const btnDefault = document.getElementById('btn-admin-score-tab-default');
     const btnRage = document.getElementById('btn-admin-score-tab-rage');
     const btnAsian = document.getElementById('btn-admin-score-tab-asian');
-    
+
     const modeBtns = [
         { id: 'easy', el: btnEasy },
         { id: 'default', el: btnDefault },
@@ -3451,7 +3682,7 @@ function initBeatEditorSync() {
     if (btnAddGetEditor) {
         btnAddGetEditor.addEventListener('click', () => handleGetBeat('add-bm-beats'));
     }
-    
+
     if (btnEditGetEditor) {
         btnEditGetEditor.addEventListener('click', () => handleGetBeat('edit-bm-beats'));
     }
