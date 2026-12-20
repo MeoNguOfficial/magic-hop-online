@@ -26,11 +26,20 @@
             <h1>🎵 Beat Editor Pro</h1>
             <p class="subtitle">Beatmap workstation · Audio timeline · Beat authoring</p>
         </div>
+        
         <div style="display: flex; gap: 10px;">
             <button id="memoryBtn" class="modal-btn" style="background: var(--primary); color: var(--bg-color); padding: 8px 16px; font-weight: bold;">💾 Lịch sử đã lưu</button>
             <button id="exitBtn" class="modal-btn btn-danger" style="padding: 8px 16px; font-weight: bold;">🚪 Thoát</button>
         </div>
     </header>
+
+    <!-- DÁN ĐOẠN NÀY VÀO ĐÂY (dòng 30) -->
+    <div class="editor-tabs-bar" id="editorTabsBar">
+        <div class="editor-tabs-list" id="editorTabsList">
+            <!-- Tabs sẽ được render động bởi JS -->
+        </div>
+        <button class="editor-tab-add" id="addTabBtn" title="Mở tab mới (Alt+N)">+</button>
+    </div>
 
     <div id="dropZone">
         <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">

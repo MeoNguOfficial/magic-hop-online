@@ -404,16 +404,21 @@ function loadFile(file) {
         applyZoom();
         applyPlaybackRate();
     }, { once: true });
+
+    if (typeof saveCurrentStateToTab === "function") {
+        saveCurrentStateToTab();
+        renderTabs();
+    }
 }
 
 async function loadFromAdmin() {
     const dataStr = localStorage.getItem('beatEditor_import_request');
     if (!dataStr) return;
-    
+
     try {
         const data = JSON.parse(dataStr);
         localStorage.removeItem('beatEditor_import_request'); // Clear after reading
-        
+
         if (!data.audioUrl) {
             showNotification("Dữ liệu từ Admin không chứa link nhạc.", "Lỗi tải nhạc", true);
             return;
@@ -436,10 +441,10 @@ async function loadFromAdmin() {
         if (prevFrameBtn) prevFrameBtn.disabled = false;
         if (nextFrameBtn) nextFrameBtn.disabled = false;
         autoGenerateBtn.disabled = true; // Disable AI until buffer is loaded
-        
+
         status.textContent = "Đang tải dữ liệu âm thanh...";
         status.className = "";
-        
+
         // Load beats
         if (Array.isArray(data.beats)) {
             beats = (window.BeatmapFormat && typeof window.BeatmapFormat.normalizeBeatsArray === "function")
@@ -455,7 +460,7 @@ async function loadFromAdmin() {
             applyZoom();
             applyPlaybackRate();
         }, { once: true });
-        
+
         // Try fetching array buffer for AI
         try {
             const response = await fetch(data.audioUrl);
@@ -974,7 +979,7 @@ function renderTimelineMarkers() {
 
             updateSelectionIndicator(); playTickSound(900, 0.03);
             isDragging = true; draggedMarker = marker;
-            dragStartClientX = e.clientX; 
+            dragStartClientX = e.clientX;
             dragInitialBeatsTime = JSON.parse(JSON.stringify(beats));
         });
 
@@ -1163,12 +1168,18 @@ function updateBeatList() {
     const sName = getCleanSongName();
     const dataObj = { song: sName !== "Unknown Song" ? sName : "", beats: beats };
     output.value = exportMode === "oneline" ? JSON.stringify(dataObj) : JSON.stringify(dataObj, null, 2);
-    try {
-        localStorage.setItem('beatEditor_beats', JSON.stringify(beats));
-    } catch (e) {
-        console.error("Could not save to localStorage", e);
+
+    if (typeof syncActiveTabToAdmin === "function") {
+        syncActiveTabToAdmin();
+    } else {
+        try {
+            localStorage.setItem('beatEditor_beats', JSON.stringify(beats));
+            localStorage.setItem('beatEditor_activeTabName', sName);
+        } catch (e) {
+            console.error("Could not save to localStorage", e);
+        }
     }
-    
+
     const autoSaveToggle = document.getElementById("autoSaveToggle");
     if (autoSaveToggle && autoSaveToggle.checked && beats.length > 0) {
         if (typeof saveHistory === 'function') {
@@ -1176,7 +1187,10 @@ function updateBeatList() {
         }
     }
 
-    renderTimelineMarkers(); updateSelectionIndicator();
+    renderTimelineMarkers();
+    updateSelectionIndicator();
+    if (typeof renderTabs === "function") renderTabs();
+    if (typeof syncActiveTabToAdmin === "function") syncActiveTabToAdmin();
 }
 
 // --- NHÓM HOẠT ĐỘNG (Ctrl + G) ---
@@ -1892,71 +1906,88 @@ ctxAddBeatHere.onclick = (e) => {
     hideContextMenu();
 };
 
-document.addEventListener("keydown", e => {
+const KEY_SHORTCUTS = {
+    // Phát & điều hướng
+    "space": () => togglePlayPause(),
+    "home": () => { if (audio.src) audio.currentTime = 0; },
+    "arrowleft": () => stepFrame(-0.05),
+    "shift+arrowleft": () => jumpPrevBeat(),
+    "ctrl+arrowleft": () => playFromStart(),
+    "arrowright": () => stepFrame(0.05),
+    "shift+arrowright": () => jumpNextBeat(),
+
+    // Thao tác beat đơn
+    "d": () => toggleDashBeat(),
+    "v": () => toggleVortexBeat(),
+    "s": () => toggleStraightGroup(),
+    "e": () => quickGroupAlign(),
+    "f": () => addBeat(),
+    "j": () => addBeat(),
+    "z": () => addBeat(),
+    "x": () => addBeat(),
+    "u": () => undo(),
+
+    // Tổ hợp Ctrl
+    "ctrl+g": () => openGroupActions(),
+    "ctrl+c": () => copySelectedBeats(),
+    "ctrl+v": () => pasteBeats(audio.src ? audio.currentTime : 0),
+    "ctrl+a": () => {
+        if (beats.length === 0) return;
+        selectedBeatsIndices.clear();
+        beats.forEach((_, index) => { if (index > 0) selectedBeatsIndices.add(index); });
+        updateSelectionIndicator();
+        playTickSound(1000, 0.05);
+    },
+    "ctrl+z": () => undo(),
+    "ctrl+y": () => redo(),
+    "ctrl+shift+z": () => redo(),
+
+    // Khác
+    "escape": () => { clearSelection(); hideContextMenu(); },
+    "delete": () => { if (selectedBeatsIndices.size > 0) deleteSelectedBeats(); },
+    "backspace": () => { if (selectedBeatsIndices.size > 0) deleteSelectedBeats(); }
+};
+
+document.addEventListener("keydown", (e) => {
     const active = document.activeElement.tagName;
     if (active === "TEXTAREA" || active === "INPUT") return;
-    const key = e.key.toLowerCase();
 
-    if (e.code === "Space") { e.preventDefault(); togglePlayPause(); return; }
-    if (!e.ctrlKey && key === "d") { e.preventDefault(); toggleDashBeat(); return; }
-    if (!e.ctrlKey && key === "v") { e.preventDefault(); toggleVortexBeat(); return; }
-    if (!e.ctrlKey && key === "s") { e.preventDefault(); toggleStraightGroup(); return; }
-    if (e.ctrlKey && key === "g") { e.preventDefault(); openGroupActions(); return; }
-    if (!e.ctrlKey && key === "e") { e.preventDefault(); quickGroupAlign(); return; }
-    if (e.code === "ArrowLeft") {
-        e.preventDefault();
-        if (e.ctrlKey) playFromStart();
-        else if (e.shiftKey) jumpPrevBeat();
-        else stepFrame(-0.05);
-        return;
-    }
-    if (e.code === "ArrowRight") {
-        e.preventDefault();
-        if (e.shiftKey) jumpNextBeat();
-        else stepFrame(0.05);
-        return;
-    }
-    if (e.code === "Home") {
-        e.preventDefault();
-        if (audio.src) audio.currentTime = 0;
-        return;
-    }
-    if (e.ctrlKey && key === "c") { e.preventDefault(); copySelectedBeats(); return; }
-    if (e.ctrlKey && key === "v") { e.preventDefault(); if (audio.src) pasteBeats(audio.currentTime); return; }
-    if (e.ctrlKey && key === "a") { e.preventDefault(); if (beats.length > 0) { selectedBeatsIndices.clear(); beats.forEach((_, index) => { if (index > 0) selectedBeatsIndices.add(index); }); updateSelectionIndicator(); playTickSound(1000, 0.05); } return; }
-    if (e.key === "Escape") { e.preventDefault(); clearSelection(); hideContextMenu(); return; }
+    // Tạo chuỗi combo chuẩn, ví dụ: "ctrl+shift+z", "shift+arrowleft", "space"
+    const parts = [];
+    if (e.ctrlKey) parts.push("ctrl");
+    if (e.shiftKey) parts.push("shift");
+    if (e.altKey) parts.push("alt");
 
-    if ((e.key === "Delete" || e.key === "Backspace") && selectedBeatsIndices.size > 0) {
+    const rawKey = e.code === "Space" ? "space" : e.key.toLowerCase();
+    parts.push(rawKey);
+
+    const combo = parts.join("+");
+    const action = KEY_SHORTCUTS[combo];
+
+    if (action) {
         e.preventDefault();
-        deleteSelectedBeats();
-        return;
+        action();
     }
-    if ((e.ctrlKey && e.shiftKey && key === "z") || (e.ctrlKey && key === "y")) {
-        e.preventDefault();
-        redo();
-        return;
-    }
-    if ((e.ctrlKey && key === "z") || (!e.ctrlKey && key === "u")) {
-        e.preventDefault();
-        undo();
-        return;
-    }
-    if (!e.ctrlKey && (key === "f" || key === "j" || key === "z" || key === "x")) { e.preventDefault(); addBeat(); return; }
 });
 
-undoBtn.onclick = () => undo();
-if (redoBtn) redoBtn.onclick = () => redo();
+const BUTTON_ACTIONS = [
+    [undoBtn, undo],
+    [redoBtn, redo],
+    [toStartBtn, () => { if (audio.src) audio.currentTime = 0; }],
+    [prevBeatBtn, jumpPrevBeat],
+    [nextBeatBtn, jumpNextBeat],
+    [prevFrameBtn, () => stepFrame(-0.05)],
+    [nextFrameBtn, () => stepFrame(0.05)],
+    [dashToggleBtn, toggleDashBeat],
+    [vortexToggleBtn, toggleVortexBeat],
+    [straightToggleBtn, toggleStraightGroup],
+    [deleteSelectedBtn, deleteSelectedBeats],
+    [quickAlignBtn, quickGroupAlign]
+];
 
-if (toStartBtn) toStartBtn.onclick = () => { if (audio.src) audio.currentTime = 0; };
-if (prevBeatBtn) prevBeatBtn.onclick = () => jumpPrevBeat();
-if (nextBeatBtn) nextBeatBtn.onclick = () => jumpNextBeat();
-if (prevFrameBtn) prevFrameBtn.onclick = () => stepFrame(-0.05);
-if (nextFrameBtn) nextFrameBtn.onclick = () => stepFrame(0.05);
-if (dashToggleBtn) dashToggleBtn.onclick = () => toggleDashBeat();
-if (vortexToggleBtn) vortexToggleBtn.onclick = () => toggleVortexBeat();
-if (straightToggleBtn) straightToggleBtn.onclick = () => toggleStraightGroup();
-if (deleteSelectedBtn) deleteSelectedBtn.onclick = () => deleteSelectedBeats();
-if (quickAlignBtn) quickAlignBtn.onclick = () => quickGroupAlign();
+BUTTON_ACTIONS.forEach(([btn, handler]) => {
+    if (btn) btn.onclick = handler;
+});
 
 audio.addEventListener("play", () => setPlayBtnState(true));
 audio.addEventListener("pause", () => {
@@ -2009,8 +2040,8 @@ async function getHistoryAsync() {
     try {
         const lsStr = localStorage.getItem("beat_editor_history");
         if (lsStr) hist = JSON.parse(lsStr);
-    } catch(e) {}
-    
+    } catch (e) { }
+
     try {
         const dbHist = await new Promise((resolve, reject) => {
             const req = indexedDB.open("BeatEditorDB", 1);
@@ -2028,7 +2059,7 @@ async function getHistoryAsync() {
             };
             req.onerror = () => resolve(null);
         });
-        
+
         if (dbHist) {
             const parsedDB = JSON.parse(dbHist);
             // Ưu tiên DB nếu dài hơn hoặc mới hơn
@@ -2037,8 +2068,8 @@ async function getHistoryAsync() {
                 localStorage.setItem("beat_editor_history", JSON.stringify(hist));
             }
         }
-    } catch (e) {}
-    
+    } catch (e) { }
+
     return hist;
 }
 
@@ -2046,7 +2077,7 @@ function getHistory() {
     try {
         const hist = localStorage.getItem("beat_editor_history");
         return hist ? JSON.parse(hist) : [];
-    } catch(e) { return []; }
+    } catch (e) { return []; }
 }
 
 function saveHistory(song, beatsArray, silent = false) {
@@ -2054,10 +2085,10 @@ function saveHistory(song, beatsArray, silent = false) {
     hist = hist.filter(item => item.song !== song);
     hist.unshift({ song: song, beats: [...beatsArray], timestamp: Date.now() });
     if (hist.length > 10) hist = hist.slice(0, 10);
-    
+
     const histStr = JSON.stringify(hist);
     localStorage.setItem("beat_editor_history", histStr);
-    
+
     try {
         const req = indexedDB.open("BeatEditorDB", 1);
         req.onupgradeneeded = e => {
@@ -2069,8 +2100,8 @@ function saveHistory(song, beatsArray, silent = false) {
             const tx = db.transaction("HistoryStore", "readwrite");
             tx.objectStore("HistoryStore").put({ id: "beat_editor_history", data: histStr });
         };
-    } catch (err) {}
-    
+    } catch (err) { }
+
     lastSavedBeatsStr = JSON.stringify(beatsArray);
     if (!silent && typeof showNotification === 'function') showNotification("Đã lưu bài hát vào bộ nhớ!", "Thành công");
 }
@@ -2078,7 +2109,7 @@ function saveHistory(song, beatsArray, silent = false) {
 async function deleteHistory(song) {
     let hist = getHistory();
     hist = hist.filter(item => item.song !== song);
-    
+
     const histStr = JSON.stringify(hist);
     localStorage.setItem("beat_editor_history", histStr);
     try {
@@ -2088,8 +2119,8 @@ async function deleteHistory(song) {
             const tx = db.transaction("HistoryStore", "readwrite");
             tx.objectStore("HistoryStore").put({ id: "beat_editor_history", data: histStr });
         };
-    } catch (err) {}
-    
+    } catch (err) { }
+
     await renderHistory();
 }
 
@@ -2108,48 +2139,49 @@ async function renderHistory() {
         div.style.alignItems = "center";
         div.style.padding = "10px";
         div.style.borderBottom = "1px solid var(--border-color)";
-        
+
         const info = document.createElement("div");
         const date = new Date(item.timestamp).toLocaleString("vi-VN");
         info.innerHTML = `<div style='font-weight: bold; color: var(--primary);'>${item.song}</div><div style='font-size: 0.8rem; color: var(--text-muted);'>${item.beats.length} beats - ${date}</div>`;
-        
+
         const actions = document.createElement("div");
         actions.style.display = "flex";
         actions.style.gap = "5px";
-        
+
         const loadBtn = document.createElement("button");
         loadBtn.className = "modal-btn btn-confirm";
         loadBtn.style.padding = "5px 10px";
         loadBtn.style.fontSize = "0.85rem";
         loadBtn.textContent = "Tải";
         loadBtn.onclick = () => {
+            if (typeof addNewTab === "function") addNewTab(item.song);
             if (beats.length > 0) pushHistory();
             beats = cloneBeats(item.beats);
             lastSavedBeatsStr = JSON.stringify(beats);
-            if (typeof updateBeatList === 'function') updateBeatList(); 
+            if (typeof updateBeatList === 'function') updateBeatList();
             if (typeof clearSelection === 'function') clearSelection();
-            output.value = exportMode === "oneline" ? JSON.stringify({song: item.song, beats: beats}) : JSON.stringify({song: item.song, beats: beats}, null, 2);
+            output.value = exportMode === "oneline" ? JSON.stringify({ song: item.song, beats: beats }) : JSON.stringify({ song: item.song, beats: beats }, null, 2);
             beatCount.textContent = `Beat: ${beats.length}`;
             currentProjectName = item.song;
             songName.innerHTML = `🎵 <strong>${currentProjectName}</strong> <span style="color:var(--warning); font-size:0.85em;">(Thiếu file nhạc)</span> <span style="font-size: 0.8em; cursor: pointer;" title="Đổi tên bản lưu">✏️</span>`;
-            
+
             const locBtn = document.getElementById("locateAudioBtn");
             if (locBtn) locBtn.style.display = "inline-block";
 
             historyModal.classList.remove("active");
             if (typeof showNotification === 'function') showNotification(`Đã tải beatmap của ${item.song}. Vui lòng định vị file nhạc.`, "Thành công");
         };
-        
+
         const delBtn = document.createElement("button");
         delBtn.className = "modal-btn btn-danger";
         delBtn.style.padding = "5px 10px";
         delBtn.style.fontSize = "0.85rem";
         delBtn.textContent = "Xóa";
         delBtn.onclick = () => deleteHistory(item.song);
-        
+
         actions.appendChild(loadBtn);
         actions.appendChild(delBtn);
-        
+
         div.appendChild(info);
         div.appendChild(actions);
         historyList.appendChild(div);
@@ -2181,7 +2213,7 @@ if (exitBtn) {
         if (isDirty()) {
             exitModal.classList.add("active");
         } else {
-            exitBeatEditor(); 
+            exitBeatEditor();
         }
     };
 }
@@ -2214,7 +2246,7 @@ window.addEventListener("beforeunload", (e) => {
         // Tự động lưu ngầm vào bộ nhớ trước khi tab bị đóng (Auto-save on exit)
         const sName = getCleanSongName() === "Unknown Song" ? "Auto-saved Song" : getCleanSongName();
         saveHistory(sName, beats, true);
-        
+
         // Vẫn bật cảnh báo mặc định của trình duyệt
         e.preventDefault();
         e.returnValue = "Bạn có thay đổi chưa lưu. Bạn có chắc muốn thoát?";
@@ -2239,6 +2271,319 @@ if (locateAudioBtn && locateAudioInput) {
 }
 
 if (songName) {
+    // =========================================================
+    // VS CODE STYLE MULTI-TAB WORKSPACE ENGINE
+    // =========================================================
+    const editorTabsList = document.getElementById("editorTabsList");
+    const addTabBtn = document.getElementById("addTabBtn");
+
+    let tabs = [];
+    let activeTabId = null;
+    let tabCounter = 1;
+
+    function createTabObject(name = `Untitled-${tabCounter++}`) {
+        return {
+            id: `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            name: name,
+            beats: [],
+            undoStack: [],
+            redoStack: [],
+            selectedBeatsIndices: [],
+            currentFile: null,
+            currentArrayBuffer: null,
+            audioUrl: "",
+            currentTime: 0,
+            zoomLevel: 1,
+            playbackRate: 1.0,
+            preservedPitch: true,
+            lastSavedBeatsStr: "[]",
+            needsLocateAudio: false
+        };
+    }
+
+    function getActiveTab() {
+        return tabs.find(t => t.id === activeTabId) || null;
+    }
+
+    function saveCurrentStateToTab() {
+        const tab = getActiveTab();
+        if (!tab) return;
+        tab.name = currentProjectName;
+        tab.beats = cloneBeats(beats);
+        tab.undoStack = undoStack.map(s => ({
+            beats: cloneBeats(s.beats),
+            selectedIndices: [...(s.selectedIndices || [])]
+        }));
+        tab.redoStack = redoStack.map(s => ({
+            beats: cloneBeats(s.beats),
+            selectedIndices: [...(s.selectedIndices || [])]
+        }));
+        tab.selectedBeatsIndices = Array.from(selectedBeatsIndices);
+        tab.currentFile = currentFile;
+        tab.currentArrayBuffer = currentArrayBuffer;
+        tab.audioUrl = audio.src || "";
+        tab.currentTime = audio.currentTime || 0;
+        tab.zoomLevel = zoomLevel;
+        tab.playbackRate = playbackRate;
+        tab.preservedPitch = preservedPitch;
+        tab.lastSavedBeatsStr = lastSavedBeatsStr;
+
+        const locBtn = document.getElementById("locateAudioBtn");
+        tab.needsLocateAudio = Boolean(locBtn && locBtn.style.display !== "none");
+    }
+
+    function syncActiveTabToAdmin() {
+        try {
+            localStorage.setItem('beatEditor_beats', JSON.stringify(beats || []));
+            localStorage.setItem('beatEditor_activeTabName', currentProjectName || 'Untitled');
+        } catch (e) {
+            console.warn('Không thể đồng bộ beat sang localStorage:', e);
+        }
+    }
+
+    function loadTabStateToUI(tab) {
+        if (!tab) return;
+
+        audio.pause();
+        setPlayBtnState(false);
+        recording = false;
+        if (recordBtn) recordBtn.classList.remove("is-recording");
+
+        currentProjectName = tab.name;
+        beats = cloneBeats(tab.beats);
+        undoStack = tab.undoStack.map(s => ({
+            beats: cloneBeats(s.beats),
+            selectedIndices: [...(s.selectedIndices || [])]
+        }));
+        redoStack = tab.redoStack.map(s => ({
+            beats: cloneBeats(s.beats),
+            selectedIndices: [...(s.selectedIndices || [])]
+        }));
+        selectedBeatsIndices = new Set(tab.selectedBeatsIndices || []);
+        currentFile = tab.currentFile;
+        currentArrayBuffer = tab.currentArrayBuffer;
+        zoomLevel = tab.zoomLevel || 1;
+        playbackRate = tab.playbackRate || 1.0;
+        preservedPitch = typeof tab.preservedPitch === "boolean" ? tab.preservedPitch : true;
+        lastSavedBeatsStr = tab.lastSavedBeatsStr || "[]";
+
+        const hasAudio = Boolean(tab.audioUrl);
+        if (hasAudio) {
+            if (audio.src !== tab.audioUrl) {
+                audio.src = tab.audioUrl;
+            }
+            const restoreTime = () => {
+                if (tab.currentTime > 0 && audio.duration) {
+                    audio.currentTime = Math.min(tab.currentTime, audio.duration);
+                }
+                durationInfo.textContent = `${formatMinutesSeconds(audio.currentTime)} / ${formatMinutesSeconds(audio.duration)}`;
+                applyZoom();
+                applyPlaybackRate();
+            };
+            if (audio.readyState >= 1) restoreTime();
+            else audio.addEventListener("loadedmetadata", restoreTime, { once: true });
+        } else {
+            audio.removeAttribute("src");
+            audio.load();
+            durationInfo.textContent = "--:-- / --:--";
+            timeLabel.textContent = "00:00.000";
+            timelinePlayhead.style.left = "0%";
+        }
+
+        playBtn.disabled = !hasAudio;
+        recordBtn.disabled = !hasAudio;
+        addCurrentBtn.disabled = !hasAudio;
+        exportBtn.disabled = !hasAudio && beats.length === 0;
+        resetBtn.disabled = !hasAudio && beats.length === 0;
+        autoGenerateBtn.disabled = !hasAudio;
+        if (saveMemoryBtn) saveMemoryBtn.disabled = !hasAudio && beats.length === 0;
+        if (toStartBtn) toStartBtn.disabled = !hasAudio;
+        if (prevBeatBtn) prevBeatBtn.disabled = !hasAudio;
+        if (nextBeatBtn) nextBeatBtn.disabled = !hasAudio;
+        if (prevFrameBtn) prevFrameBtn.disabled = !hasAudio;
+        if (nextFrameBtn) nextFrameBtn.disabled = !hasAudio;
+
+        const locBtn = document.getElementById("locateAudioBtn");
+        if (locBtn) locBtn.style.display = tab.needsLocateAudio ? "inline-block" : "none";
+
+        if (!hasAudio && beats.length === 0) {
+            songName.innerHTML = `🎵 Chưa chọn bài hát`;
+        } else {
+            songName.innerHTML = `🎵 <strong>${currentProjectName}</strong> ${tab.needsLocateAudio ? '<span style="color:var(--warning); font-size:0.85em;">(Thiếu file nhạc)</span>' : ''} <span style="font-size: 0.8em; cursor: pointer;" title="Đổi tên bản lưu">✏️</span>`;
+        }
+
+        zoomSlider.value = zoomLevel;
+        speedSlider.value = playbackRate;
+        pitchToggleBtn.classList.toggle("active", preservedPitch);
+        applyPlaybackRate();
+
+        beatCount.textContent = `Beat: ${beats.length}`;
+        const sName = getCleanSongName();
+        const dataObj = { song: sName !== "Unknown Song" ? sName : "", beats: beats };
+        output.value = beats.length > 0
+            ? (exportMode === "oneline" ? JSON.stringify(dataObj) : JSON.stringify(dataObj, null, 2))
+            : "";
+
+        renderRuler();
+        renderTimelineMarkers();
+        updateSelectionIndicator();
+        updateUndoRedoUI();
+        // Reset mốc chuột phải của tab cũ để tránh dán nhầm vị trí
+        lastTargetTimeForContext = audio.currentTime || 0;
+
+        syncActiveTabToAdmin();
+
+        // Thông báo nhỏ nếu đang có beat trong clipboard mang từ tab khác sang
+        if (clipboardBeats.length > 0) {
+            status.textContent = `Sẵn sàng (Clipboard đang giữ ${clipboardBeats.length} beat — nhấn Ctrl+V để dán)`;
+            status.className = "active";
+            return;
+        }
+        status.textContent = "Sẵn sàng";
+        status.className = "";
+    }
+
+    function renderTabs() {
+        if (!editorTabsList) return;
+        editorTabsList.innerHTML = "";
+
+        tabs.forEach(tab => {
+            const isCurrent = tab.id === activeTabId;
+            const tabDirty = isCurrent
+                ? (JSON.stringify(beats) !== lastSavedBeatsStr && beats.length > 0)
+                : (JSON.stringify(tab.beats) !== tab.lastSavedBeatsStr && tab.beats.length > 0);
+
+            const el = document.createElement("div");
+            el.className = `editor-tab${isCurrent ? " active" : ""}${tabDirty ? " is-dirty" : ""}`;
+            el.dataset.tabId = tab.id;
+            el.title = `${tab.name} (Nhấp đúp để đổi tên)`;
+
+            el.innerHTML = `
+            <span class="editor-tab-icon">🎵</span>
+            <span class="editor-tab-title">${tab.name}</span>
+            <span class="editor-tab-dirty" title="Có thay đổi chưa lưu"></span>
+            <button class="editor-tab-close" title="Đóng tab">×</button>
+        `;
+
+            el.addEventListener("click", (e) => {
+                if (e.target.classList.contains("editor-tab-close")) return;
+                switchTab(tab.id);
+            });
+
+            el.addEventListener("dblclick", (e) => {
+                if (e.target.classList.contains("editor-tab-close")) return;
+                const newName = prompt("Đổi tên tab / bài hát:", tab.name);
+                if (newName && newName.trim()) {
+                    tab.name = newName.trim();
+                    if (tab.id === activeTabId) {
+                        currentProjectName = tab.name;
+                        songName.innerHTML = `🎵 <strong>${currentProjectName}</strong> ${tab.needsLocateAudio ? '<span style="color:var(--warning); font-size:0.85em;">(Thiếu file nhạc)</span>' : ''} <span style="font-size: 0.8em; cursor: pointer;" title="Đổi tên bản lưu">✏️</span>`;
+                        updateBeatList();
+                    }
+                    renderTabs();
+                }
+            });
+
+            el.querySelector(".editor-tab-close").addEventListener("click", (e) => {
+                e.stopPropagation();
+                closeTab(tab.id);
+            });
+            // Nhấn chuột giữa vào tab để đóng (giống VS Code / Chrome)
+            el.addEventListener("mousedown", (e) => {
+                if (e.button === 1) {
+                    e.preventDefault(); // Chặn icon cuộn trang mặc định của trình duyệt
+                }
+            });
+            el.addEventListener("auxclick", (e) => {
+                if (e.button === 1) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeTab(tab.id);
+                }
+            });
+
+            editorTabsList.appendChild(el);
+        });
+    }
+
+    function addNewTab(name) {
+        saveCurrentStateToTab();
+        const newTab = createTabObject(name);
+        tabs.push(newTab);
+        activeTabId = newTab.id;
+        loadTabStateToUI(newTab);
+        renderTabs();
+        return newTab;
+    }
+
+    function switchTab(tabId) {
+        if (tabId === activeTabId) return;
+        const target = tabs.find(t => t.id === tabId);
+        if (!target) return;
+        saveCurrentStateToTab();
+        activeTabId = tabId;
+        loadTabStateToUI(target);
+        renderTabs();
+    }
+
+    function closeTab(tabId) {
+        const idx = tabs.findIndex(t => t.id === tabId);
+        if (idx === -1) return;
+
+        const tab = tabs[idx];
+        const tabIsDirty = tab.id === activeTabId
+            ? isDirty()
+            : (JSON.stringify(tab.beats) !== tab.lastSavedBeatsStr && tab.beats.length > 0);
+
+        if (tabIsDirty) {
+            const ok = confirm(`Tab "${tab.name}" có thay đổi chưa lưu. Bạn vẫn muốn đóng chứ?`);
+            if (!ok) return;
+        }
+
+        if (tab.audioUrl && tab.audioUrl.startsWith("blob:")) {
+            URL.revokeObjectURL(tab.audioUrl);
+        }
+
+        tabs.splice(idx, 1);
+
+        if (tabs.length === 0) {
+            const emptyTab = createTabObject("Untitled-1");
+            tabs.push(emptyTab);
+            activeTabId = emptyTab.id;
+            loadTabStateToUI(emptyTab);
+        } else if (activeTabId === tabId) {
+            const nextTab = tabs[Math.max(0, idx - 1)];
+            activeTabId = nextTab.id;
+            loadTabStateToUI(nextTab);
+        }
+
+        renderTabs();
+    }
+
+    function initTabsSystem() {
+        const firstTab = createTabObject("Untitled-1");
+        tabs.push(firstTab);
+        activeTabId = firstTab.id;
+        renderTabs();
+    }
+
+    if (addTabBtn) {
+        addTabBtn.addEventListener("click", () => addNewTab());
+    }
+
+    document.addEventListener("keydown", (e) => {
+        const active = document.activeElement.tagName;
+        if (active === "TEXTAREA" || active === "INPUT") return;
+        if (e.altKey && e.key.toLowerCase() === "n") {
+            e.preventDefault();
+            addNewTab();
+        } else if (e.altKey && e.key.toLowerCase() === "w") {
+            e.preventDefault();
+            if (activeTabId) closeTab(activeTabId);
+        }
+    });
+
+    initTabsSystem();
     songName.addEventListener("click", () => {
         if (currentProjectName === "Unknown Song" && !currentFile && beats.length === 0) return;
         const newName = prompt("Nhập tên bản lưu mới (Save As - Tạo bản sao):", currentProjectName);
@@ -2246,7 +2591,7 @@ if (songName) {
             currentProjectName = newName.trim();
             const hasMissing = document.getElementById("locateAudioBtn") && document.getElementById("locateAudioBtn").style.display !== "none";
             songName.innerHTML = `🎵 <strong>${currentProjectName}</strong> ${hasMissing ? '<span style="color:var(--warning); font-size:0.85em;">(Thiếu file nhạc)</span>' : ''} <span style="font-size: 0.8em; cursor: pointer;" title="Đổi tên bản lưu">✏️</span>`;
-            
+
             updateBeatList();
             // Cập nhật lại giao diện Lịch sử nếu modal đang mở
             if (historyModal && historyModal.classList.contains("active")) {

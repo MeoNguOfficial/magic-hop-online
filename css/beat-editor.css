@@ -1948,3 +1948,168 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (prefers-reduced-motion: reduce) {
     *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* =========================================================
+   VS CODE STYLE MULTI-TAB BAR
+   ========================================================= */
+.editor-tabs-bar {
+    display: flex;
+    align-items: center;
+    background: #0b0e14;
+    border-bottom: 1px solid #252d3b;
+    margin: -22px -28px 16px -28px;
+    padding: 0 12px;
+    height: 38px;
+    gap: 4px;
+    overflow: hidden;
+    user-select: none;
+}
+
+.editor-tabs-list {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    flex: 1;
+}
+
+.editor-tabs-list::-webkit-scrollbar {
+    display: none;
+}
+
+.editor-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    min-width: 120px;
+    max-width: 220px;
+    padding: 0 10px 0 12px;
+    background: #11151e;
+    color: var(--text-muted);
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.15s, color 0.15s;
+    flex-shrink: 0;
+}
+
+.editor-tab:hover {
+    background: #181f2c;
+    color: #dce5f2;
+}
+
+.editor-tab.active {
+    background: #131a26;
+    color: #fff;
+    border-color: #293344;
+    font-weight: 600;
+}
+
+.editor-tab.active::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--primary);
+    border-radius: 6px 6px 0 0;
+}
+
+.editor-tab-icon {
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.editor-tab-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+}
+
+.editor-tab-dirty {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--warning);
+    flex-shrink: 0;
+    display: none;
+}
+
+.editor-tab.is-dirty .editor-tab-dirty {
+    display: inline-block;
+}
+
+.editor-tab-close {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 4px;
+    font-size: 13px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0.65;
+}
+
+.editor-tab-close:hover {
+    background: rgba(255, 93, 104, 0.22);
+    color: #ff5d68;
+    opacity: 1;
+}
+
+.editor-tab-add {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    font-size: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s;
+}
+
+.editor-tab-add:hover {
+    background: #1d2534;
+    color: var(--primary);
+    border-color: #2d384c;
+}
+
+@media (max-width: 1050px) {
+    .editor-tabs-bar {
+        margin: -22px -16px 14px -16px;
+    }
+}
+
+@media (max-width: 760px) {
+    .editor-tabs-bar {
+        margin: -22px -10px 12px -10px;
+    }
+    .editor-tab {
+        min-width: 96px;
+        max-width: 150px;
+        font-size: 0.72rem;
+    }
+}

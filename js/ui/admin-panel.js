@@ -3638,53 +3638,46 @@ function initGameSettingsToggle() {
 }
 initGameSettingsToggle();
 
-// --- GET BEAT FROM BEAT EDITOR ---
+// --- GET BEAT FROM BEAT EDITOR (CHỈ LẤY TAB ĐANG MỞ) ---
 function initBeatEditorSync() {
     const btnAddGetEditor = document.getElementById('btn-add-bm-get-editor');
     const btnEditGetEditor = document.getElementById('btn-edit-bm-get-editor');
 
+    const notify = (msg, type = 'info') => {
+        if (typeof logToConsole === 'function') logToConsole(msg, type);
+        else alert(msg);
+    };
+
     const handleGetBeat = (targetElementId) => {
         const savedBeats = localStorage.getItem('beatEditor_beats');
-        if (savedBeats) {
-            try {
-                // Ensure it's valid JSON
-                const parsed = JSON.parse(savedBeats);
-                if (Array.isArray(parsed)) {
-                    document.getElementById(targetElementId).value = JSON.stringify(parsed);
-                    if (typeof logToConsole === 'function') {
-                        logToConsole('Đã lấy mảng beat từ Beat Editor thành công!', 'success');
-                    } else {
-                        alert('Đã lấy mảng beat từ Beat Editor thành công!');
-                    }
-                } else {
-                    if (typeof logToConsole === 'function') {
-                        logToConsole('Dữ liệu beat không hợp lệ!', 'error');
-                    } else {
-                        alert('Dữ liệu beat không hợp lệ!');
-                    }
-                }
-            } catch (e) {
-                if (typeof logToConsole === 'function') {
-                    logToConsole('Lỗi phân tích JSON từ Beat Editor!', 'error');
-                } else {
-                    alert('Lỗi phân tích JSON từ Beat Editor!');
-                }
+        const activeTabName = localStorage.getItem('beatEditor_activeTabName') || 'Tab hiện tại';
+
+        if (!savedBeats) {
+            notify('Không tìm thấy dữ liệu beat nào từ Beat Editor. Hãy mở Beat Editor và chọn tab cần lấy trước.', 'error');
+            return;
+        }
+
+        try {
+            const parsed = JSON.parse(savedBeats);
+            if (!Array.isArray(parsed)) {
+                notify('Dữ liệu beat không hợp lệ!', 'error');
+                return;
             }
-        } else {
-            if (typeof logToConsole === 'function') {
-                logToConsole('Không tìm thấy dữ liệu beat nào từ Beat Editor. Bạn cần lưu beat bên Beat Editor trước.', 'error');
-            } else {
-                alert('Không tìm thấy dữ liệu beat nào từ Beat Editor. Bạn cần lưu beat bên Beat Editor trước.');
+            if (parsed.length === 0) {
+                notify(`Tab đang mở ("${activeTabName}") hiện chưa có beat nào!`, 'warning');
+                return;
             }
+
+            const targetEl = document.getElementById(targetElementId);
+            if (targetEl) targetEl.value = JSON.stringify(parsed);
+
+            notify(`Đã lấy ${parsed.length} beat từ tab "${activeTabName}" thành công!`, 'success');
+        } catch (e) {
+            notify('Lỗi phân tích JSON từ Beat Editor!', 'error');
         }
     };
 
-    if (btnAddGetEditor) {
-        btnAddGetEditor.addEventListener('click', () => handleGetBeat('add-bm-beats'));
-    }
-
-    if (btnEditGetEditor) {
-        btnEditGetEditor.addEventListener('click', () => handleGetBeat('edit-bm-beats'));
-    }
+    btnAddGetEditor?.addEventListener('click', () => handleGetBeat('add-bm-beats'));
+    btnEditGetEditor?.addEventListener('click', () => handleGetBeat('edit-bm-beats'));
 }
 initBeatEditorSync();
