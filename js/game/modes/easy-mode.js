@@ -149,9 +149,9 @@ window.EasyGameOverCloverManager = {
         if (!this.canvas) return;
         const w = window.innerWidth;
         const h = window.innerHeight;
+        this.width = w;
+        this.height = h;
         if (this.canvas.width !== w || this.canvas.height !== h) {
-            this.width = w;
-            this.height = h;
             this.canvas.width = w;
             this.canvas.height = h;
         }

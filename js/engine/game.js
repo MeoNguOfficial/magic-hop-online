@@ -5168,9 +5168,10 @@ window.DefaultGameOverParticleManager = {
         if (!this.canvas) return;
         const w = window.innerWidth;
         const h = window.innerHeight;
+        this.width = w;
+        this.height = h;
+        // Canvas này dùng chung: kích thước có thể đã được manager khác đặt sẵn
         if (this.canvas.width !== w || this.canvas.height !== h) {
-            this.width = w;
-            this.height = h;
             this.canvas.width = w;
             this.canvas.height = h;
         }
