@@ -1324,7 +1324,10 @@ function spawnTile(isFirst = false) {
     tile.position.set(tileX, 0, tileZ);
 
     let isEntering = !isFirst && spawnAnimationMode !== 'none';
-    if (isEntering && spawnAnimationMode === 'mix') {
+    // Ràng buộc: nếu timeDiff <= 0.05s buộc spawn instant (áp dụng cho mọi mode, thời gian trượt ra giữ nguyên)
+    if (isEntering && timeDiff <= 0.05) {
+        isEntering = false;
+    } else if (isEntering && spawnAnimationMode === 'mix') {
         // Khoảng cách block gần (timing block gần < 0.25s) sẽ dùng instant (không slide)
         if (timeDiff < 0.25) {
             isEntering = false;
