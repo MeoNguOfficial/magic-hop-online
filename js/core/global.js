@@ -2259,31 +2259,220 @@ window.getActiveDifficultyMode = function () {
     return 'normal';
 };
 
-window.setDifficultyMode = function (targetMode) {
+// Hiệu ứng chuyển cảnh khi đổi độ khó:
+// - Bật UI Animation: Lan tỏa tròn (Ripple wave) từ vị trí nút độ khó
+// - Tắt UI Animation: Crossfade mượt bằng opacity
+let _difficultyTransitionTimer = null;
+let _difficultyApplyTimer = null;
+
+function ensureDifficultyTransitionStyle() {
+    if (document.getElementById('difficulty-transition-style')) return;
+    const style = document.createElement('style');
+    style.id = 'difficulty-transition-style';
+    style.textContent = `
+        #difficulty-transition-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99990;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        #difficulty-transition-overlay .dt-air-veil {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: opacity;
+        }
+        #difficulty-transition-overlay .dt-air-mist {
+            position: absolute;
+            border-radius: 9999px;
+            transform: translate(-50%, -50%) scale(0.08);
+            opacity: 0;
+            filter: blur(28px);
+            will-change: transform, opacity;
+            transition:
+                transform 980ms cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 920ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #difficulty-transition-overlay .dt-air-wave {
+            position: absolute;
+            border-radius: 9999px;
+            transform: translate(-50%, -50%) scale(0.06);
+            opacity: 0;
+            filter: blur(16px);
+            will-change: transform, opacity;
+            transition:
+                transform 1120ms cubic-bezier(0.14, 1, 0.28, 1) 70ms,
+                opacity 1050ms cubic-bezier(0.2, 0.9, 0.3, 1) 70ms;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function hexToRgba(hex, alpha) {
+    if (!hex || typeof hex !== 'string') return `rgba(34, 211, 238, ${alpha})`;
+    const clean = hex.replace('#', '').trim();
+    if (clean.length === 3) {
+        const r = parseInt(clean[0] + clean[0], 16);
+        const g = parseInt(clean[1] + clean[1], 16);
+        const b = parseInt(clean[2] + clean[2], 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+    if (clean.length === 6) {
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+    return `rgba(34, 211, 238, ${alpha})`;
+}
+
+function playDifficultyTransition(mode, applyCallback, options = {}) {
+    if (typeof document === 'undefined' || !document.body) {
+        if (typeof applyCallback === 'function') applyCallback();
+        return;
+    }
+
+    ensureDifficultyTransitionStyle();
+
+    const theme = MAIN_MENU_THEMES[mode] || MAIN_MENU_THEMES.normal;
+    const isAnimEnabled = window.UIAnimator && typeof window.UIAnimator.isEnabled === 'function'
+        ? window.UIAnimator.isEnabled()
+        : (typeof window.uiAnimationsEnabled !== 'undefined'
+            ? !!window.uiAnimationsEnabled
+            : localStorage.getItem('uiAnimationsEnabled') !== 'false');
+
+    // Hủy transition cũ nếu người dùng bấm đổi độ khó liên tục
+    if (_difficultyTransitionTimer) {
+        clearTimeout(_difficultyTransitionTimer);
+        _difficultyTransitionTimer = null;
+    }
+    if (_difficultyApplyTimer) {
+        clearTimeout(_difficultyApplyTimer);
+        _difficultyApplyTimer = null;
+    }
+    const oldOverlay = document.getElementById('difficulty-transition-overlay');
+    if (oldOverlay) oldOverlay.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'difficulty-transition-overlay';
+    document.body.appendChild(overlay);
+
+    if (!isAnimEnabled) {
+        // --- CHẾ ĐỘ TẮT UI ANIMATION: CROSSFADE MÀU GỐC (KHÔNG LAN, KHÔNG OVERLAY) ---
+        if (typeof applyCallback === 'function') applyCallback();
+        overlay.remove();
+    } else {
+        // --- CHẾ ĐỘ BẬT UI ANIMATION: LÀN KHÔNG KHÍ LAN TỎA (AIR DIFFUSION) ---
+        const vw = window.innerWidth || 1280;
+        const vh = window.innerHeight || 720;
+        const originX = (typeof options.originX === 'number' && !isNaN(options.originX)) ? options.originX : vw / 2;
+        const originY = (typeof options.originY === 'number' && !isNaN(options.originY)) ? options.originY : vh / 2;
+
+        const maxRadius = Math.hypot(
+            Math.max(originX, vw - originX),
+            Math.max(originY, vh - originY)
+        );
+        const diameter = Math.ceil(maxRadius * 2.4);
+
+        // Lớp 1: Màn khí nền cực dịu giúp không gian đổi sắc êm
+        const veil = document.createElement('div');
+        veil.className = 'dt-air-veil';
+        veil.style.background = `radial-gradient(circle at ${originX}px ${originY}px, ${hexToRgba(theme.primaryColor, 0.12)} 0%, ${hexToRgba(theme.primaryColor, 0.04)} 55%, transparent 100%)`;
+
+        // Lớp 2: Đám sương khí chính lan mềm từ điểm bấm
+        const mist = document.createElement('div');
+        mist.className = 'dt-air-mist';
+        mist.style.left = `${originX}px`;
+        mist.style.top = `${originY}px`;
+        mist.style.width = `${diameter}px`;
+        mist.style.height = `${diameter}px`;
+        mist.style.background = `radial-gradient(circle, ${hexToRgba(theme.softColor, 0.18)} 0%, ${hexToRgba(theme.primaryColor, 0.16)} 28%, ${hexToRgba(theme.primaryColor, 0.07)} 56%, transparent 78%)`;
+
+        // Lớp 3: Sóng khí mỏng trễ nhịp phía sau tạo cảm giác không khí cuộn mở ra
+        const wave = document.createElement('div');
+        wave.className = 'dt-air-wave';
+        wave.style.left = `${originX}px`;
+        wave.style.top = `${originY}px`;
+        wave.style.width = `${diameter}px`;
+        wave.style.height = `${diameter}px`;
+        wave.style.background = `radial-gradient(circle, transparent 34%, ${hexToRgba(theme.softColor, 0.08)} 48%, ${hexToRgba(theme.primaryColor, 0.18)} 58%, ${hexToRgba(theme.primaryColor, 0.05)} 68%, transparent 80%)`;
+
+        overlay.appendChild(veil);
+        overlay.appendChild(mist);
+        overlay.appendChild(wave);
+
+        requestAnimationFrame(() => {
+            // Mở luồng khí mềm mại
+            veil.style.opacity = '1';
+            mist.style.opacity = '1';
+            wave.style.opacity = '1';
+            mist.style.transform = 'translate(-50%, -50%) scale(1)';
+            wave.style.transform = 'translate(-50%, -50%) scale(1.06)';
+        });
+
+        // Áp dụng theme mới khi luồng khí vừa tỏa ra giữa màn hình
+        _difficultyApplyTimer = setTimeout(() => {
+            if (typeof applyCallback === 'function') applyCallback();
+            veil.style.transition = 'opacity 680ms ease-out';
+            veil.style.opacity = '0';
+            mist.style.opacity = '0';
+            wave.style.opacity = '0';
+        }, 210);
+
+        _difficultyTransitionTimer = setTimeout(() => {
+            overlay.remove();
+            _difficultyTransitionTimer = null;
+            _difficultyApplyTimer = null;
+        }, 1260);
+    }
+}
+
+window.setDifficultyMode = function (targetMode, options = {}) {
+    const prevMode = window.getActiveDifficultyMode();
     const mode = (targetMode === 'easy' || targetMode === 'hard' || targetMode === 'asian') ? targetMode : 'normal';
 
-    const isEasy = (mode === 'easy');
-    const isHard = (mode === 'hard');
-    const isAsian = (mode === 'asian');
+    const applyMode = () => {
+        const isEasy = (mode === 'easy');
+        const isHard = (mode === 'hard');
+        const isAsian = (mode === 'asian');
 
-    localStorage.setItem('easyModeEnabled', isEasy ? 'true' : 'false');
-    localStorage.setItem('hardModeEnabled', isHard ? 'true' : 'false');
-    localStorage.setItem('asianModeEnabled', isAsian ? 'true' : 'false');
+        localStorage.setItem('easyModeEnabled', isEasy ? 'true' : 'false');
+        localStorage.setItem('hardModeEnabled', isHard ? 'true' : 'false');
+        localStorage.setItem('asianModeEnabled', isAsian ? 'true' : 'false');
 
-    if (window.EasyModeManager) window.EasyModeManager.isEnabled = isEasy;
-    if (window.HardModeManager) window.HardModeManager.isEnabled = isHard;
-    if (window.AsianModeManager) window.AsianModeManager.isEnabled = isAsian;
+        if (window.EasyModeManager) window.EasyModeManager.isEnabled = isEasy;
+        if (window.HardModeManager) window.HardModeManager.isEnabled = isHard;
+        if (window.AsianModeManager) window.AsianModeManager.isEnabled = isAsian;
 
-    if (typeof window.syncDifficultyToggles === 'function') {
-        window.syncDifficultyToggles();
-    }
+        if (typeof window.syncDifficultyToggles === 'function') {
+            window.syncDifficultyToggles();
+        }
 
-    if (typeof window.updateMainMenuTheme === 'function') {
-        window.updateMainMenuTheme();
-    }
+        if (typeof window.updateMainMenuTheme === 'function') {
+            window.updateMainMenuTheme();
+        }
 
-    if (typeof window.updateBackgroundStyle === 'function') {
-        window.updateBackgroundStyle();
+        if (typeof window.updateBackgroundStyle === 'function') {
+            window.updateBackgroundStyle();
+        }
+    };
+
+    if (prevMode !== mode && !options.skipTransition) {
+        // Cập nhật toggle & localStorage ngay để state không bị trễ, chỉ trì hoãn đổi theme/nền theo nhịp transition
+        const isEasy = (mode === 'easy');
+        const isHard = (mode === 'hard');
+        const isAsian = (mode === 'asian');
+        localStorage.setItem('easyModeEnabled', isEasy ? 'true' : 'false');
+        localStorage.setItem('hardModeEnabled', isHard ? 'true' : 'false');
+        localStorage.setItem('asianModeEnabled', isAsian ? 'true' : 'false');
+        if (typeof window.syncDifficultyToggles === 'function') {
+            window.syncDifficultyToggles();
+        }
+        playDifficultyTransition(mode, applyMode, options);
+    } else {
+        applyMode();
     }
 };
 
@@ -2327,7 +2516,18 @@ function initDifficultyUIEvents() {
     radios.forEach(radio => {
         radio.onchange = function (e) {
             if (e.target.checked) {
-                window.setDifficultyMode(e.target.value);
+                const container = e.target.closest('.difficulty-item') || e.target.parentElement || e.target;
+                let options = {};
+                if (container && typeof container.getBoundingClientRect === 'function') {
+                    const rect = container.getBoundingClientRect();
+                    if (rect.width > 0 || rect.height > 0) {
+                        options = {
+                            originX: rect.left + rect.width / 2,
+                            originY: rect.top + rect.height / 2
+                        };
+                    }
+                }
+                window.setDifficultyMode(e.target.value, options);
             }
         };
     });

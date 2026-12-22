@@ -338,23 +338,21 @@
             animation: spin-counterclockwise 1.2s linear infinite;
         }
 
-        /* Pulse Animation for Tap to Play */
+        /* Pulse Animation for Tap to Play (mờ ít rồi rõ dần lặp lại) */
         @keyframes pulse {
 
             0%,
             100% {
-                transform: scale(1);
                 opacity: 1;
             }
 
             50% {
-                transform: scale(1.05);
-                opacity: 0.8;
+                opacity: 0.45;
             }
         }
 
         .pulse-text {
-            animation: pulse 1.5s infinite;
+            animation: pulse 1.8s ease-in-out infinite;
         }
 
         /* ============================================================
@@ -649,8 +647,11 @@
         }
 
         @keyframes bpBob {
+            0%, 100% {
+                opacity: 1;
+            }
             50% {
-                transform: translateY(-5px) rotate(6deg);
+                opacity: 0.45;
             }
         }
 
@@ -4778,7 +4779,7 @@
                         0</div>
 
                     <div id="high-score-display"
-                        class="text-xs sm:text-sm text-yellow-400 neon-glow-yellow font-black uppercase tracking-widest hidden animate-bounce bg-yellow-500/10 border border-yellow-500/30 px-4 py-1 rounded-full shadow-[0_0_15px_rgba(234,179,8,0.25)] relative z-10 mt-1"
+                        class="text-xs sm:text-sm text-yellow-400 neon-glow-yellow font-black uppercase tracking-widest hidden animate-pulse bg-yellow-500/10 border border-yellow-500/30 px-4 py-1 rounded-full shadow-[0_0_15px_rgba(234,179,8,0.25)] relative z-10 mt-1"
                         data-i18n="new_record">🏆 KỶ LỤC MỚI!</div>
                 </div>
             </div>
