@@ -44,6 +44,8 @@ const VALID_LOCAL_STORAGE_KEYS = new Set([
     'tileDetailScale',
     'maxFps',
     'fpsSyncMode',
+    'detectedRefreshRate',
+    'detectedRefreshRateAlgoV2',
     'blocksAheadLimit',
     'blocksBehindLimit',
     'hardModeEnabled',
@@ -51,6 +53,7 @@ const VALID_LOCAL_STORAGE_KEYS = new Set([
     'asianModeEnabled',
 
     // Audio & Mute Settings
+    'masterVolume',
     'menuVolume',
     'previewVolume',
     'gameVolume',

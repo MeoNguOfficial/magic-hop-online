@@ -52,3 +52,101 @@ Refactor và tối ưu hoá hiệu suất toàn bộ source code của game "Cyb
 1. Đưa ra chi tiết những đoạn code được refactor (GameLoop, Canvas Renderer, Particle System, State Manager).
 2. Giải thích ngắn gọn cơ chế giảm tải CPU/GPU ở từng phần tương ứng.
 3. Đảm bảo cấu trúc code sạch, dễ bảo trì và tích hợp mượt mà với codebase hiện tại.
+
+---
+
+### CẤU TRÚC THƯ MỤC DỰ ÁN
+
+```text
+magic-hop-online/
+├── index.html                  # Trang chính của game
+├── sw.js                       # Service Worker (PWA)
+├── manifest.json               # Cấu hình PWA
+├── version.json                # Phiên bản ứng dụng
+├── capacitor.config.json       # Cấu hình Capacitor (Android APK)
+├── package.json                # Scripts & dependencies
+├── vercel.json                 # Cấu hình deploy Vercel
+├── AI-AGENT.md                 # Hướng dẫn tối ưu hiệu suất & cấu trúc cho AI Agent
+├── upcoming_works.md           # Kế hoạch phát triển các tính năng sắp tới
+├── upcoming_features.md        # Danh sách tính năng dự kiến
+├── testcase.md                 # Kịch bản kiểm thử
+├── admin/                      # Giao diện quản trị (Admin Panel)
+│   └── index.html
+├── beat-editor/                # Công cụ tạo & chỉnh sửa beatmap
+│   └── index.html
+├── css/                        # Stylesheets
+│   ├── style.css
+│   ├── input.css
+│   ├── tailwind.min.css
+│   ├── admin-style.css
+│   └── beat-editor.css
+├── language/                   # File đa ngôn ngữ (i18n JSON: en, vi, ar, de, es, ...)
+├── resources/                  # Tài nguyên hình ảnh, logo, SVG
+├── icons/                      # Icon ứng dụng (PWA / mobile / favicon)
+├── js/                         # Mã nguồn JavaScript chính
+│   ├── audio/                  # Âm thanh, trình phát nhạc & beat editor
+│   │   ├── audio-manager.js
+│   │   ├── beat-editor.js
+│   │   ├── beatmap-worker.js
+│   │   ├── music-player.js
+│   │   └── playlist.js
+│   ├── core/                   # Khởi tạo, cấu hình, biến toàn cục & i18n
+│   │   ├── app-main.js
+│   │   ├── beatmap-format.js
+│   │   ├── config.js
+│   │   ├── desktop-app.js
+│   │   ├── global.js
+│   │   ├── global_function.js
+│   │   ├── i18n.js
+│   │   ├── mobile-app.js
+│   │   ├── pwa-installer.js
+│   │   └── ui-animations.js
+│   ├── engine/                 # Game loop, camera, hiệu ứng & adaptive FPS
+│   │   ├── adaptive-performance.js
+│   │   ├── antialiasing.js
+│   │   ├── fps-graph.js
+│   │   ├── game-camera.js
+│   │   ├── game-effects.js
+│   │   └── game.js
+│   ├── game/                   # Logic gameplay
+│   │   ├── assists/
+│   │   │   ├── autoplay.js
+│   │   │   └── bot-assist.js
+│   │   ├── blocks/
+│   │   │   ├── dash-blocks.js
+│   │   │   ├── fake-blocks.js
+│   │   │   ├── moving-blocks.js
+│   │   │   └── normal-blocks.js
+│   │   └── modes/
+│   │       ├── asian-mode.js
+│   │       ├── easy-mode.js
+│   │       └── hard-mode.js
+│   ├── libs/                   # Thư viện bên thứ 3 (Three.js, Anime.js, ...)
+│   │   ├── anime.min.js
+│   │   ├── disable-devtool.min.js
+│   │   ├── three.min.js
+│   │   └── three.module.js
+│   ├── services/               # Giao tiếp API, quảng cáo, cache & lưu trữ
+│   │   ├── ad-transition.js
+│   │   ├── api.js
+│   │   ├── cacheManager.js
+│   │   ├── copyright_check.js
+│   │   └── storage-manager.js
+│   └── ui/                     # Giao diện người dùng & modal
+│       ├── account.js
+│       ├── admin-panel.js
+│       ├── alert.js
+│       ├── chat.js
+│       ├── personalize.js
+│       ├── settings.js
+│       ├── song-selector.js
+│       ├── tos-warning.js
+│       └── warning-alert.js
+├── scripts/                    # Script build & dev (APK, PC, Tauri, server)
+├── src-pc/                     # Wrapper ứng dụng Desktop (C#)
+├── src-tauri/                  # Cấu hình & mã nguồn Tauri
+├── android/                    # Dự án Android (Capacitor)
+├── dist-apk/                   # Đầu ra build APK
+├── dist-pc/                    # Đầu ra build PC
+└── www/                        # Thư mục web build output cho Capacitor / Desktop
+```

@@ -123,7 +123,135 @@
     function isAllowedBypass() {
         return isUserAdmin() === true || devModeAllowed === true;
     }
-    window.isAllowedBypass = isAllowedBypass;
+    try {
+        Object.defineProperty(window, 'isAllowedBypass', {
+            value: isAllowedBypass,
+            writable: false,
+            configurable: false
+        });
+    } catch (e) {
+        window.isAllowedBypass = isAllowedBypass;
+    }
+
+    // --- BƯỚC 3.5: CƠ CHẾ ANTI-XSS & SANITIZE TOÀN CỤC (MEOTN SECURITY) ---
+    const HTML_ESCAPE_MAP = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+        '`': '&#96;'
+    };
+    const REG_ESCAPE_HTML = /[&<>"'`]/g;
+    const REG_DANGEROUS_URI = /^\s*(javascript|vbscript|data\s*:\s*text\/html|data\s*:\s*application\/xhtml)/i;
+    const REG_XSS_PAYLOAD = /(<\s*script|javascript\s*:|vbscript\s*:|on\w+\s*=|document\.cookie|auth_token|atob\s*\()/i;
+    const UNSAFE_TAGS = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'APPLET', 'BASE', 'META', 'LINK', 'FORM']);
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(REG_ESCAPE_HTML, (ch) => HTML_ESCAPE_MAP[ch]);
+    }
+
+    function sanitizeUrl(url, fallback = '#') {
+        if (url === null || url === undefined) return fallback;
+        const raw = String(url).trim();
+        if (!raw) return fallback;
+        if (REG_DANGEROUS_URI.test(raw)) return fallback;
+        return raw;
+    }
+
+    function isSafeUrl(url) {
+        if (url === null || url === undefined) return false;
+        const raw = String(url).trim();
+        if (!raw) return false;
+        return !REG_DANGEROUS_URI.test(raw);
+    }
+
+    function sanitizeHtml(dirtyHtml) {
+        if (dirtyHtml === null || dirtyHtml === undefined) return '';
+        const input = String(dirtyHtml);
+        if (typeof DOMParser === 'undefined') {
+            return escapeHtml(input);
+        }
+        try {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(input, 'text/html');
+            const body = doc.body;
+            if (!body) return '';
+
+            const nodes = body.querySelectorAll('*');
+            for (let i = 0; i < nodes.length; i++) {
+                const el = nodes[i];
+                if (UNSAFE_TAGS.has(el.tagName)) {
+                    el.remove();
+                    continue;
+                }
+                const attrs = Array.from(el.attributes);
+                for (let j = 0; j < attrs.length; j++) {
+                    const attrName = attrs[j].name.toLowerCase();
+                    const attrVal = attrs[j].value || '';
+                    // Loại bỏ mọi inline event handler (onerror, onload, onclick...)
+                    if (attrName.startsWith('on')) {
+                        el.removeAttribute(attrs[j].name);
+                        continue;
+                    }
+                    // Chặn URI nguy hiểm trong href / src / action / xlink:href
+                    if (attrName === 'href' || attrName === 'src' || attrName === 'action' || attrName === 'xlink:href' || attrName === 'formaction') {
+                        if (REG_DANGEROUS_URI.test(attrVal)) {
+                            el.removeAttribute(attrs[j].name);
+                        }
+                    }
+                    // Chặn CSS expression / url(javascript:...)
+                    if (attrName === 'style' && /expression\s*\(|javascript\s*:|vbscript\s*:/i.test(attrVal)) {
+                        el.removeAttribute(attrs[j].name);
+                    }
+                }
+            }
+            return body.innerHTML;
+        } catch (e) {
+            return escapeHtml(input);
+        }
+    }
+
+    // Kiểm tra và làm sạch sớm URL query/hash nếu phát hiện dấu hiệu XSS injection
+    try {
+        const checkUrlPart = (window.location.search || '') + (window.location.hash || '');
+        let decodedPart = checkUrlPart;
+        try { decodedPart = decodeURIComponent(checkUrlPart); } catch (e) {}
+        if (decodedPart && REG_XSS_PAYLOAD.test(decodedPart) && !isAllowedBypass()) {
+            if (window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState(null, document.title, window.location.pathname);
+            }
+        }
+    } catch (e) {}
+
+    // Đóng băng namespace bảo mật & khóa các hàm sanitize để chống ghi đè bằng JS độc hại
+    const MeoTNSecurity = Object.freeze({
+        escapeHtml,
+        sanitizeUrl,
+        sanitizeHtml,
+        isSafeUrl,
+        isXssSuspicious: (value) => REG_XSS_PAYLOAD.test(String(value || '')),
+        version: '1.0'
+    });
+    try {
+        Object.defineProperty(window, 'MeoTNSecurity', { value: MeoTNSecurity, writable: false, configurable: false });
+        Object.defineProperty(window, 'escapeHtml', { value: escapeHtml, writable: false, configurable: false });
+        Object.defineProperty(window, 'sanitizeUrl', { value: sanitizeUrl, writable: false, configurable: false });
+        Object.defineProperty(window, 'sanitizeHtml', { value: sanitizeHtml, writable: false, configurable: false });
+    } catch (e) {
+        window.MeoTNSecurity = MeoTNSecurity;
+        window.escapeHtml = escapeHtml;
+        window.sanitizeUrl = sanitizeUrl;
+        window.sanitizeHtml = sanitizeHtml;
+    }
+
+    // --- BƯỚC 3.6: SNAPSHOT NATIVE API & CHỐNG CAN THIỆP MÃ JS (ANTI-TAMPER) ---
+    const nativeRefs = {
+        disableDevtool: (typeof window.DisableDevtool === 'function') ? window.DisableDevtool : null,
+        setTimeoutRef: window.setTimeout,
+        fetchRef: (typeof window.fetch === 'function') ? window.fetch : null
+    };
 
     // --- BƯỚC 4: HÀM ĐIỀU HƯỚNG CẢNH BÁO (REPLACE AN TOÀN) ---
     let isRedirecting = false;
@@ -265,11 +393,13 @@
 
         const tagName = node.tagName;
 
-        // 1. Thẻ script được chèn vào DOM (từ bookmarklet hoặc extension)
+        // 1. Thẻ script được chèn vào DOM (từ bookmarklet, extension hoặc XSS)
         if (tagName === 'SCRIPT') {
             const src = node.getAttribute('src') || node.src || '';
             const text = node.textContent || '';
-            if (REG_DEBUG_TOOLS.test(src) || (text.length < 500 && REG_DEBUG_TOOLS.test(text))) {
+            const isDebugTool = REG_DEBUG_TOOLS.test(src) || (text.length < 500 && REG_DEBUG_TOOLS.test(text));
+            const isUnsafeScriptSrc = REG_DANGEROUS_URI.test(src);
+            if (isDebugTool || isUnsafeScriptSrc) {
                 try {
                     node.type = 'javascript/blocked';
                     node.removeAttribute('src');
@@ -278,6 +408,30 @@
                 } catch(e) {}
                 triggerWarningRedirect();
                 return;
+            }
+        }
+
+        // 1b. Chặn các thẻ nhúng nguy hiểm (XSS injection) chèn trực tiếp vào head/body
+        if (tagName === 'OBJECT' || tagName === 'EMBED' || tagName === 'APPLET' || tagName === 'BASE') {
+            try {
+                if (node.parentNode) node.parentNode.removeChild(node);
+                node.remove();
+            } catch(e) {}
+            triggerWarningRedirect();
+            return;
+        }
+
+        // 1c. Quét thuộc tính on* chứa payload nguy hiểm trên node root mới chèn
+        if (node.attributes && node.attributes.length > 0) {
+            for (let i = node.attributes.length - 1; i >= 0; i--) {
+                const attr = node.attributes[i];
+                const name = (attr.name || '').toLowerCase();
+                const val = attr.value || '';
+                if (name.startsWith('on') && REG_XSS_PAYLOAD.test(val)) {
+                    try { node.removeAttribute(attr.name); } catch(e) {}
+                    triggerWarningRedirect();
+                    return;
+                }
             }
         }
 
@@ -355,6 +509,20 @@
         if (document.getElementById('__vconsole') || document.getElementById('eruda') || window.vConsole || window.eruda) {
             triggerWarningRedirect();
             return;
+        }
+
+        // 5. Anti-Tamper: Phát hiện nếu DisableDevtool bị tắt/ghi đè trái phép hoặc Guard bị ngắt
+        if (nativeRefs.disableDevtool && window.DisableDevtool !== nativeRefs.disableDevtool) {
+            triggerWarningRedirect();
+            return;
+        }
+        if (window.DisableDevtool && window.DisableDevtool.isSuspend === true && !isAllowedBypass()) {
+            try { window.DisableDevtool.isSuspend = false; } catch(e) {}
+            triggerWarningRedirect();
+            return;
+        }
+        if (typeof MutationObserver !== 'undefined' && document.head && !domObserverHead) {
+            initDomGuard();
         }
     }
 
