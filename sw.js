@@ -58,6 +58,8 @@ const CORE_ASSETS = [
     './language/ms.json',
     './js/core/global.js',
     './js/core/global_function.js',
+    './js/core/variables.js',
+    './js/core/score_management.js',
     './js/ui/settings.js',
     './js/services/storage-manager.js',
     './js/audio/audio-manager.js',

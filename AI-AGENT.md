@@ -100,7 +100,9 @@ magic-hop-online/
 │   │   ├── i18n.js
 │   │   ├── mobile-app.js
 │   │   ├── pwa-installer.js
-│   │   └── ui-animations.js
+│   │   ├── score_management.js
+│   │   ├── ui-animations.js
+│   │   └── variables.js
 │   ├── engine/                 # Game loop, camera, hiệu ứng & adaptive FPS
 │   │   ├── adaptive-performance.js
 │   │   ├── antialiasing.js
