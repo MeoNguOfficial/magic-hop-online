@@ -123,22 +123,20 @@ function checkAndCleanLocalStorageIntegrity(isSilent = false) {
     const migratedKeys = [];
 
     // 1. Chuyển đổi (migration) các key cũ từng đổi tên nếu người dùng còn lưu
-    if (localStorage.getItem('tileAnimationsEnabled') !== null) {
-        if (localStorage.getItem('tileBounceEnabled') === null) {
-            localStorage.setItem('tileBounceEnabled', localStorage.getItem('tileAnimationsEnabled'));
-            migratedKeys.push('tileAnimationsEnabled ➔ tileBounceEnabled');
+    const RENAMED_KEYS = [
+        ['tileAnimationsEnabled', 'tileBounceEnabled'],
+        ['ballAuraEnabled', 'ballGlowEnabled']
+    ];
+    RENAMED_KEYS.forEach(([oldKey, newKey]) => {
+        const oldValue = localStorage.getItem(oldKey);
+        if (oldValue === null) return;
+        if (localStorage.getItem(newKey) === null) {
+            localStorage.setItem(newKey, oldValue);
+            migratedKeys.push(`${oldKey} ➔ ${newKey}`);
         }
-        localStorage.removeItem('tileAnimationsEnabled');
-        deletedKeys.push('tileAnimationsEnabled');
-    }
-    if (localStorage.getItem('ballAuraEnabled') !== null) {
-        if (localStorage.getItem('ballGlowEnabled') === null) {
-            localStorage.setItem('ballGlowEnabled', localStorage.getItem('ballAuraEnabled'));
-            migratedKeys.push('ballAuraEnabled ➔ ballGlowEnabled');
-        }
-        localStorage.removeItem('ballAuraEnabled');
-        deletedKeys.push('ballAuraEnabled');
-    }
+        localStorage.removeItem(oldKey);
+        deletedKeys.push(oldKey);
+    });
 
     // 2. Duyệt tìm các key không nằm trong file mã nguồn gốc
     const keysToRemove = [];
@@ -162,28 +160,20 @@ function checkAndCleanLocalStorageIntegrity(isSilent = false) {
     // 4. Hiển thị thông báo nếu không phải chạy ngầm
     if (!isSilent && typeof showCyberModal === 'function') {
         const t = (key) => typeof window.t === 'function' ? window.t(key) : key;
+        let message = t('msg_storage_integrity_ok');
         if (deletedKeys.length > 0) {
             const listHtml = deletedKeys.map(k => `<li class="font-mono text-emerald-300 text-left list-disc list-inside">${k}</li>`).join('');
-            showCyberModal({
-                title: typeof t === 'function' ? t('btn_check_storage_integrity') : "KIỂM TRA TÍNH TOÀN VẸN LOCAL STORAGE",
-                message: `
+            message = `
                     <div class="space-y-2">
-                        <p class="text-emerald-400 font-bold">${(typeof t === 'function' ? t('msg_storage_integrity_clean') : "Đã dọn dẹp {count} key cài đặt thừa/lỗi trong Local Storage!").replace('{count}', deletedKeys.length)}</p>
-                        <p class="text-xs text-gray-400">${typeof t === 'function' ? t('msg_storage_integrity_detail') : "Danh sách key đã dọn dẹp:"}</p>
+                        <p class="text-emerald-400 font-bold">${t('msg_storage_integrity_clean').replace('{count}', deletedKeys.length)}</p>
+                        <p class="text-xs text-gray-400">${t('msg_storage_integrity_detail')}</p>
                         <ul class="bg-black/40 p-2.5 rounded max-h-36 overflow-y-auto text-xs space-y-1 border border-emerald-500/20">
                             ${listHtml}
                         </ul>
                     </div>
-                `,
-                type: 'alert'
-            });
-        } else {
-            showCyberModal({
-                title: typeof t === 'function' ? t('btn_check_storage_integrity') : "KIỂM TRA TÍNH TOÀN VẸN LOCAL STORAGE",
-                message: typeof t === 'function' ? t('msg_storage_integrity_ok') : "Local Storage hoàn toàn hợp lệ! Không có cài đặt dư thừa.",
-                type: 'alert'
-            });
+                `;
         }
+        showCyberModal({ title: t('btn_check_storage_integrity'), message, type: 'alert' });
     }
 
     return deletedKeys;
@@ -267,33 +257,26 @@ let fpsSyncMode = localStorage.getItem('fpsSyncMode') || 'vsync';
 let maxFps = localStorage.getItem('maxFps') !== null ? parseInt(localStorage.getItem('maxFps')) : 144;
 
 // Migration from legacy single-slider values (0 = unlimited, 361 = vsync, 362 = eco)
-if (maxFps === 361) {
-    fpsSyncMode = 'vsync';
-    maxFps = 144;
-    localStorage.setItem('fpsSyncMode', 'vsync');
+const LEGACY_MAX_FPS = {
+    0: ['unlimited', 144],
+    361: ['vsync', 144],
+    362: ['eco', 60]
+};
+// Giá trị bất thường (> 360Hz) từ cờ unthrottled cũ cũng được đưa về vsync
+const fpsFix = LEGACY_MAX_FPS[maxFps] || (maxFps > 360 ? ['vsync', 144] : null);
+if (fpsFix) {
+    [fpsSyncMode, maxFps] = fpsFix;
+    localStorage.setItem('fpsSyncMode', fpsSyncMode);
     localStorage.setItem('maxFps', maxFps);
-} else if (maxFps === 362) {
-    fpsSyncMode = 'eco';
-    maxFps = 60;
-    localStorage.setItem('fpsSyncMode', 'eco');
-    localStorage.setItem('maxFps', maxFps);
-} else if (maxFps === 0) {
-    fpsSyncMode = 'unlimited';
-    maxFps = 144;
-    localStorage.setItem('fpsSyncMode', 'unlimited');
-    localStorage.setItem('maxFps', maxFps);
-}
-
-// Khôi phục tự động nếu profile từng bị lưu giá trị bất thường (> 360Hz) từ cờ unthrottled cũ
-if (maxFps > 360) {
-    maxFps = 144;
-    fpsSyncMode = 'vsync';
-    localStorage.setItem('maxFps', maxFps);
-    localStorage.setItem('fpsSyncMode', 'vsync');
 }
 
 window.fpsSyncMode = fpsSyncMode;
 window.maxFps = maxFps;
+
+// Các mode có FPS cố định
+const FIXED_FPS = new Map([
+    ['eco', 60], ['lite', 120], ['144', 144], ['165', 165], ['240', 240], ['360', 360]
+]);
 
 /**
  * Lấy giới hạn FPS thực tế cho vòng lặp render animate()
@@ -301,21 +284,13 @@ window.maxFps = maxFps;
  */
 function getEffectiveMaxFps() {
     const mode = window.fpsSyncMode || 'vsync';
-    if (mode === 'vsync' || mode === 'unlimited') {
-        return 0; // Để trình duyệt chạy ở nhịp rAF tự nhiên của màn hình
-    }
-    if (mode === 'eco') return 60;
-    if (mode === 'lite') return 120;
-    if (mode === '144') return 144;
-    if (mode === '165') return 165;
-    if (mode === '240') return 240;
-    if (mode === '360') return 360;
     if (mode === 'custom') {
         const maxLimit = window.screenRefreshRate || 360;
         const val = typeof window.maxFps === 'number' ? window.maxFps : 60;
         return Math.max(1, Math.min(maxLimit, val));
     }
-    return 0;
+    // vsync / unlimited / không xác định → 0: chạy theo nhịp rAF tự nhiên
+    return FIXED_FPS.get(mode) || 0;
 }
 window.getEffectiveMaxFps = getEffectiveMaxFps;
 
@@ -325,15 +300,8 @@ window.getEffectiveMaxFps = getEffectiveMaxFps;
 function getEffectiveTargetFps() {
     const mode = window.fpsSyncMode || 'vsync';
     const screenHz = window.screenRefreshRate || 60;
-    if (mode === 'vsync' || mode === 'unlimited') return screenHz;
-    if (mode === 'eco') return 60;
-    if (mode === 'lite') return 120;
-    if (mode === '144') return 144;
-    if (mode === '165') return 165;
-    if (mode === '240') return 240;
-    if (mode === '360') return 360;
     if (mode === 'custom') return Math.max(1, Math.min(screenHz, window.maxFps || screenHz));
-    return screenHz;
+    return FIXED_FPS.get(mode) || screenHz;
 }
 window.getEffectiveTargetFps = getEffectiveTargetFps;
 
@@ -357,82 +325,55 @@ function updateFpsSyncUI() {
         modeSelect.value = mode;
     }
 
+    const isCustom = mode === 'custom';
     if (slider) {
         slider.min = '1';
         slider.max = currentHz.toString();
+        slider.disabled = !isCustom;
+    }
+    if (sliderContainer) sliderContainer.classList.toggle('opacity-50', !isCustom);
+
+    const tr = (key, fallback) => (typeof t === 'function' ? t(key) : null) || fallback;
+    let sliderValue, label;
+    switch (mode) {
+        case 'custom':
+            sliderValue = Math.max(1, Math.min(currentHz, window.maxFps || currentHz));
+            break;
+        case 'vsync':
+            sliderValue = currentHz;
+            label = `VSync (${currentHz} Hz)`;
+            break;
+        case 'eco':
+            sliderValue = Math.min(60, currentHz);
+            label = tr('fps_mode_eco', 'Eco (60 FPS)');
+            break;
+        case 'lite':
+            sliderValue = Math.min(120, currentHz);
+            label = tr('fps_mode_lite', 'Lite (120 FPS)');
+            break;
+        case 'unlimited':
+            sliderValue = currentHz;
+            label = tr('fps_mode_unlimited', 'Không giới hạn');
+            break;
+        default: // Mốc cố định 144, 165, 240, 360
+            sliderValue = parseInt(mode) || currentHz;
+            label = `${sliderValue} FPS`;
     }
 
-    if (mode === 'custom') {
-        if (slider) {
-            slider.disabled = false;
-            slider.value = Math.max(1, Math.min(currentHz, window.maxFps || currentHz));
-        }
-        if (sliderContainer) {
-            sliderContainer.classList.remove('opacity-50');
-        }
-        if (valueText) {
-            valueText.textContent = (slider ? slider.value : window.maxFps) + ' FPS';
-        }
-    } else if (mode === 'vsync') {
-        if (slider) {
-            slider.disabled = true;
-            slider.value = currentHz;
-        }
-        if (sliderContainer) {
-            sliderContainer.classList.add('opacity-50');
-        }
-        if (valueText) {
-            valueText.textContent = 'VSync (' + currentHz + ' Hz)';
-        }
-    } else if (mode === 'eco') {
-        if (slider) {
-            slider.disabled = true;
-            slider.value = Math.min(60, currentHz);
-        }
-        if (sliderContainer) {
-            sliderContainer.classList.add('opacity-50');
-        }
-        if (valueText) {
-            valueText.textContent = (typeof t === 'function' ? t('fps_mode_eco') : null) || 'Eco (60 FPS)';
-        }
-    } else if (mode === 'lite') {
-        if (slider) {
-            slider.disabled = true;
-            slider.value = Math.min(120, currentHz);
-        }
-        if (sliderContainer) {
-            sliderContainer.classList.add('opacity-50');
-        }
-        if (valueText) {
-            valueText.textContent = (typeof t === 'function' ? t('fps_mode_lite') : null) || 'Lite (120 FPS)';
-        }
-    } else if (mode === 'unlimited') {
-        if (slider) {
-            slider.disabled = true;
-            slider.value = currentHz;
-        }
-        if (sliderContainer) {
-            sliderContainer.classList.add('opacity-50');
-        }
-        if (valueText) {
-            valueText.textContent = (typeof t === 'function' ? t('fps_mode_unlimited') : null) || 'Không giới hạn';
-        }
-    } else {
-        // Mốc cố định 144, 165, 240, 360
-        const targetNum = parseInt(mode) || currentHz;
-        if (slider) {
-            slider.disabled = true;
-            slider.value = targetNum;
-        }
-        if (sliderContainer) {
-            sliderContainer.classList.add('opacity-50');
-        }
-        if (valueText) {
-            valueText.textContent = targetNum + ' FPS';
-        }
-    }
+    if (slider) slider.value = sliderValue;
+    // custom: đọc lại slider.value vì trình duyệt có thể làm tròn/kẹp giá trị
+    if (valueText) valueText.textContent = isCustom ? `${slider ? slider.value : window.maxFps} FPS` : label;
 }
 window.updateFpsSyncUI = updateFpsSyncUI;
+
+// Thông số hình khối theo từng mức đồ hoạ
+const QUALITY_PRESETS = new Map([
+    ['simple', { thickness: 0.05, bevel: false, bevelThickness: 0, bevelSize: 0, segments: 0, glow: 0, curve: 1 }],
+    ['hd', { thickness: 0.15, bevel: true, bevelThickness: 0.03, bevelSize: 0.015, segments: 1, glow: 0.75, curve: 6 }],
+    ['fhd', { thickness: 0.2, bevel: true, bevelThickness: 0.05, bevelSize: 0.025, segments: 2, glow: 1.5, curve: 12 }],
+    ['qhd', { thickness: 0.25, bevel: true, bevelThickness: 0.07, bevelSize: 0.035, segments: 3, glow: 1.75, curve: 18 }],
+    ['uhd', { thickness: 0.3, bevel: true, bevelThickness: 0.1, bevelSize: 0.05, segments: 4, glow: 2.0, curve: 24 }]
+]);
 
 /**
  * Áp dụng giới hạn tần số quét màn hình vào menu và kích hoạt Fallback Logic
@@ -1485,41 +1426,14 @@ function applySettings() {
     const oldTileDetailScale = tileDetailScale;
 
     const oldGlowHeight = currentGlowHeight;
-    if (currentGraphicsQuality === 'simple') {
-        currentTileThickness = 0.05;
-        currentBevelEnabled = false;
-        currentBevelThickness = 0;
-        currentBevelSize = 0;
-        currentBevelSegments = 0;
-        currentGlowHeight = 0;
-    } else if (currentGraphicsQuality === 'hd') {
-        currentTileThickness = 0.15;
-        currentBevelEnabled = true;
-        currentBevelThickness = 0.03;
-        currentBevelSize = 0.015;
-        currentBevelSegments = 1;
-        currentGlowHeight = 0.75;
-    } else if (currentGraphicsQuality === 'fhd') {
-        currentTileThickness = 0.2;
-        currentBevelEnabled = true;
-        currentBevelThickness = 0.05;
-        currentBevelSize = 0.025;
-        currentBevelSegments = 2;
-        currentGlowHeight = 1.5;
-    } else if (currentGraphicsQuality === 'qhd') {
-        currentTileThickness = 0.25;
-        currentBevelEnabled = true;
-        currentBevelThickness = 0.07;
-        currentBevelSize = 0.035;
-        currentBevelSegments = 3;
-        currentGlowHeight = 1.75;
-    } else if (currentGraphicsQuality === 'uhd') {
-        currentTileThickness = 0.3;
-        currentBevelEnabled = true;
-        currentBevelThickness = 0.1;
-        currentBevelSize = 0.05;
-        currentBevelSegments = 4;
-        currentGlowHeight = 2.0;
+    const preset = QUALITY_PRESETS.get(currentGraphicsQuality);
+    if (preset) {
+        currentTileThickness = preset.thickness;
+        currentBevelEnabled = preset.bevel;
+        currentBevelThickness = preset.bevelThickness;
+        currentBevelSize = preset.bevelSize;
+        currentBevelSegments = preset.segments;
+        currentGlowHeight = preset.glow;
     }
 
     if (typeof tileDetailSlider !== 'undefined' && tileDetailSlider && !performanceModeEnabled) {
@@ -1575,12 +1489,7 @@ function applySettings() {
         if (typeof createRoundedRectShape === 'function') {
             const tileShape = createRoundedRectShape(tileWidth, tileLength, window.TILE_CORNER_RADIUS);
 
-            let baseCurve = 12;
-            if (currentGraphicsQuality === 'simple') baseCurve = 1;
-            else if (currentGraphicsQuality === 'hd') baseCurve = 6;
-            else if (currentGraphicsQuality === 'fhd') baseCurve = 12;
-            else if (currentGraphicsQuality === 'qhd') baseCurve = 18;
-            else if (currentGraphicsQuality === 'uhd') baseCurve = 24;
+            const baseCurve = QUALITY_PRESETS.get(currentGraphicsQuality)?.curve ?? 12;
 
             const detailScale = typeof tileDetailScale !== 'undefined' ? tileDetailScale : 1.0;
             const bevelEnabled = currentBevelEnabled && (detailScale >= 0.3);

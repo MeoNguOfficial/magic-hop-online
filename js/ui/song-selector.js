@@ -59,13 +59,13 @@ async function checkBackendOnlineStatusWith60sCache() {
 function isDevModeActive() {
     try {
         const isAdmin = (typeof window.isUserAdmin === 'function' && window.isUserAdmin()) ||
-                        (typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin());
+            (typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin());
         if (!isAdmin) return false;
         if (typeof window.getDevMode === 'function' && window.getDevMode() === true) return true;
         if (localStorage.getItem('MeoTNDevModeExp')) return true;
         if (localStorage.getItem('dev_mode') === 'true') return true;
         if (window.isDevMode === true) return true;
-    } catch (e) {}
+    } catch (e) { }
     return false;
 }
 
@@ -75,35 +75,28 @@ function devLog(...args) {
     }
 }
 
+// Chế độ chơi đang bật, xét theo thứ tự ưu tiên truyền vào
+const MODE_MANAGERS = { easy: 'EasyModeManager', asian: 'AsianModeManager', hard: 'HardModeManager' };
+function getActiveMode(priority = ['asian', 'hard', 'easy']) {
+    return priority.find(mode => window[MODE_MANAGERS[mode]]?.isEnabled) || 'normal';
+}
+
+const PASSED_FLAGS = {
+    asian: ['is_asian_mode_passed', 'isAsianModePassed', 'asianPassed'],
+    hard: ['is_hard_mode_passed', 'is_rage_mode_passed', 'isRageModePassed', 'ragePassed'],
+    easy: ['is_easy_mode_passed', 'isEasyModePassed', 'easyPassed'],
+    normal: ['is_normal_mode_passed', 'isNormalModePassed', 'normalPassed', 'is_passed', 'isPassed']
+};
+
 async function checkSongPassedStatus(song, songIndex) {
     if (!song) return false;
 
-    const isAsian = window.AsianModeManager && window.AsianModeManager.isEnabled;
-    const isHard  = window.HardModeManager && window.HardModeManager.isEnabled;
-    const isEasy  = window.EasyModeManager && window.EasyModeManager.isEnabled;
-
-    const evalPassed = (src) => {
-        if (!src) return false;
-        if (isAsian) {
-            return !!(src.is_asian_mode_passed || src.isAsianModePassed || src.asianPassed);
-        }
-        if (isHard) {
-            return !!(src.is_hard_mode_passed || src.is_rage_mode_passed || src.isRageModePassed || src.ragePassed);
-        }
-        if (isEasy) {
-            return !!(src.is_easy_mode_passed || src.isEasyModePassed || src.easyPassed);
-        }
-        return !!(src.is_normal_mode_passed || src.isNormalModePassed || src.normalPassed || src.is_passed || src.isPassed);
-    };
+    const mode = getActiveMode();
+    const evalPassed = (src) => !!src && PASSED_FLAGS[mode].some(flag => src[flag]);
 
     // 1. Kiểm tra cờ passed đã có trên đối tượng bài hát (in-memory)
     if (evalPassed(song)) {
-        devLog(`[SongSelector] checkSongPassedStatus [Index ${songIndex} - "${song.name || song.title}"]: Memory passed status = true (mode: ${isAsian ? 'asian' : (isHard ? 'hard' : (isEasy ? 'easy' : 'normal'))})`);
-        return true;
-    }
-
-    // Fallback: nếu cờ chung is_passed hoặc isPassed bật và đang ở Normal Mode
-    if (!isAsian && !isHard && !isEasy && (song.is_passed || song.isPassed)) {
+        devLog(`[SongSelector] checkSongPassedStatus [Index ${songIndex} - "${song.name || song.title}"]: Memory passed status = true (mode: ${mode})`);
         return true;
     }
 
@@ -158,7 +151,7 @@ async function preloadBackendAndPassedStatusOnStartup() {
                 const rawUser = localStorage.getItem('auth_user');
                 let userId = null;
                 if (rawUser) {
-                    try { userId = JSON.parse(rawUser)?.id; } catch(e){}
+                    try { userId = JSON.parse(rawUser)?.id; } catch (e) { }
                 }
 
                 const scoreParams = { limit: 1000 };
@@ -176,14 +169,14 @@ async function preloadBackendAndPassedStatusOnStartup() {
                     let db = null;
                     try {
                         db = typeof getDB === 'function' ? await getDB() : (typeof initDB === 'function' ? await initDB() : null);
-                    } catch(e){}
+                    } catch (e) { }
 
                     let store = null;
                     if (db) {
                         try {
                             const tx = db.transaction("highScores", "readwrite");
                             store = tx.objectStore("highScores");
-                        } catch(e){}
+                        } catch (e) { }
                     }
 
                     scoresData.forEach(item => {
@@ -237,7 +230,7 @@ async function preloadBackendAndPassedStatusOnStartup() {
 
                                             if (changed) store.put(rec);
                                         };
-                                    } catch(e){}
+                                    } catch (e) { }
                                 }
                             }
                         }
@@ -260,12 +253,38 @@ if (document.readyState === 'loading') {
     preloadBackendAndPassedStatusOnStartup();
 }
 
+function isSongVisible(song, todayStr) {
+    if (song.is_available === false || song.is_available === 0) return false;
+    const dayShow = song.day_show || song.date_show;
+    const dayHide = song.day_hide || song.time_hide;
+    return !(dayShow && dayShow > todayStr) && !(dayHide && dayHide < todayStr);
+}
+
+// So khớp hai chiều, không phân biệt hoa thường; filter rỗng = luôn khớp
+function matchesLoose(value, filter) {
+    if (!filter) return true;
+    if (!value) return false;
+    const v = value.toLowerCase();
+    return v.includes(filter) || filter.includes(v);
+}
+
+function matchesCopyright(song, filter) {
+    if (!filter) return true;
+    const verified = [true, 1, 'true', 'verified'].includes(song.verified);
+    const status = (song.copyright_status || '').toLowerCase().trim() || (verified ? 'no copyright' : '');
+    const isFree = ['no', 'free', 'không', 'verified'].some(k => status.includes(k));
+
+    if (filter === 'free' || filter === 'no copyright') return verified || isFree;
+    if (filter === 'claimed') return !verified && !!status && !isFree;
+    return status === filter || (verified && filter.includes('verified'));
+}
+
 function updateFilteredList(term, forceUpdate = false, specificIndices = null) {
     const newFilterTerm = term === null ? '' : term.toLowerCase().trim();
     currentFilterTerm = newFilterTerm;
-    
-    const sourceIndices = (specificIndices !== null) 
-        ? specificIndices 
+
+    const sourceIndices = (specificIndices !== null)
+        ? specificIndices
         : (typeof currentPlaylistIndices !== 'undefined' ? currentPlaylistIndices : []);
 
     const todayStr = new Date().toISOString().split('T')[0];
@@ -280,80 +299,22 @@ function updateFilteredList(term, forceUpdate = false, specificIndices = null) {
         if (!song || (!song.name && !song.title)) return false;
 
         // 1. Phân quyền Admin & Ngày khả dụng
-        if (!isAdmin) {
-            if (song.is_available === false || song.is_available === 0) return false;
-            const dayShow = song.day_show || song.date_show;
-            if (dayShow && dayShow > todayStr) return false;
-            const dayHide = song.day_hide || song.time_hide;
-            if (dayHide && dayHide < todayStr) return false;
-        }
+        if (!isAdmin && !isSongVisible(song, todayStr)) return false;
 
         // 2. Lọc theo từ khóa tìm kiếm (Tên, Ca sĩ, Thể loại)
-        if (newFilterTerm) {
-            const name = (song.name || song.title || '').toLowerCase();
-            const artist = (song.artist || '').toLowerCase();
-            const genre = (song.genre || '').toLowerCase();
-            if (!name.includes(newFilterTerm) && !artist.includes(newFilterTerm) && !genre.includes(newFilterTerm)) {
-                return false;
-            }
-        }
+        if (newFilterTerm && ![song.name || song.title, song.artist, song.genre]
+            .some(v => (v || '').toLowerCase().includes(newFilterTerm))) return false;
 
-        // 3. Lọc theo ca sĩ
-        if (artistFilter) {
-            if (!song.artist) return false;
-            const songArtist = song.artist.toLowerCase();
-            if (!songArtist.includes(artistFilter) && !artistFilter.includes(songArtist)) {
-                return false;
-            }
-        }
-
-        // 4. Lọc theo thể loại
-        if (genreFilter) {
-            if (!song.genre) return false;
-            const songGenre = song.genre.toLowerCase();
-            if (!songGenre.includes(genreFilter) && !genreFilter.includes(songGenre)) {
-                return false;
-            }
-        }
-
-        // 5. Lọc theo bản quyền
-        if (copyrightFilter) {
-            const isSongVerified = song.verified === true || song.verified === 1 || song.verified === 'true' || song.verified === 'verified';
-            let copyright = (song.copyright_status || '').toLowerCase().trim();
-            if (!copyright && isSongVerified) copyright = 'no copyright';
-
-            if (copyrightFilter === 'free' || copyrightFilter === 'no copyright') {
-                if (!isSongVerified && (!copyright || !copyright.includes('no') && !copyright.includes('free') && !copyright.includes('không') && !copyright.includes('verified'))) {
-                    return false;
-                }
-            } else if (copyrightFilter === 'claimed') {
-                if (isSongVerified || !copyright || copyright.includes('no') || copyright.includes('free') || copyright.includes('không') || copyright.includes('verified')) {
-                    return false;
-                }
-            } else {
-                if (copyright !== copyrightFilter && (!copyrightFilter.includes('verified') || !isSongVerified)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        // 3-5. Lọc theo ca sĩ, thể loại, bản quyền
+        return matchesLoose(song.artist, artistFilter)
+            && matchesLoose(song.genre, genreFilter)
+            && matchesCopyright(song, copyrightFilter);
     });
-    
-    if (!currentFilterTerm && !window.selectedArtistFilter && !window.selectedGenreFilter && !window.selectedCopyrightFilter && playlist[selectedSongIndex]) {
-        const selectedSong = playlist[selectedSongIndex];
-        const isSelAvail = selectedSong && selectedSong.is_available !== false && selectedSong.is_available !== 0;
-        const selDayShow = selectedSong ? (selectedSong.day_show || selectedSong.date_show) : null;
-        const selDayHide = selectedSong ? (selectedSong.day_hide || selectedSong.time_hide) : null;
-        const isSelValidDate = (!selDayShow || selDayShow <= todayStr) && (!selDayHide || selDayHide >= todayStr);
 
-        if (isAdmin || (isSelAvail && isSelValidDate)) {
-            if (!filteredIndices.includes(selectedSongIndex)) {
-                filteredIndices.unshift(selectedSongIndex);
-            } else {
-                filteredIndices = filteredIndices.filter(i => i !== selectedSongIndex);
-                filteredIndices.unshift(selectedSongIndex);
-            }
+    if (!currentFilterTerm && !window.selectedArtistFilter && !window.selectedGenreFilter && !window.selectedCopyrightFilter && playlist[selectedSongIndex]) {
+        if (isAdmin || isSongVisible(playlist[selectedSongIndex], todayStr)) {
+            // Đưa bài đang chọn lên đầu
+            filteredIndices = [selectedSongIndex, ...filteredIndices.filter(i => i !== selectedSongIndex)];
         }
     }
 }
@@ -373,12 +334,12 @@ function renderSongList(filterTerm = null, specificIndices = null) {
     const currentRenderId = ++renderId;
     const selector = document.getElementById('song-selector');
     if (!selector) return;
-    
+
     // Cập nhật lại bộ lọc nếu có chuỗi tìm kiếm truyền vào (bao gồm chuỗi rỗng)
     if (filterTerm !== null) {
         updateFilteredList(filterTerm, false, specificIndices);
     } else {
-        updateFilteredList(currentFilterTerm, false, typeof currentPlaylistIndices !== 'undefined' ? currentPlaylistIndices : null); 
+        updateFilteredList(currentFilterTerm, false, typeof currentPlaylistIndices !== 'undefined' ? currentPlaylistIndices : null);
     }
 
     // Populate dynamic filter options
@@ -396,80 +357,69 @@ function renderSongList(filterTerm = null, specificIndices = null) {
 
     // Thêm nút Làm mới danh sách ở đầu
     if (playlistRenderStartIndex === 0) {
-        const setRefreshBtnDefault = (btn) => {
-            if (!btn) return;
-            btn.disabled = false;
-            btn.className = "w-full mb-3 py-2.5 text-xs font-bold text-cyan-400 border border-cyan-500/30 bg-cyan-950/20 hover:bg-cyan-900/40 rounded uppercase font-orbitron transition-all flex items-center justify-center gap-2 shadow-[0_0_10px_rgba(6,182,212,0.15)]";
-            btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> ${(typeof t === 'function' ? t('btn_refresh_playlist') : 'LÀM MỚI DANH SÁCH NHẠC')}`;
+        const REFRESH_STATES = {
+            default: {
+                disabled: false,
+                className: "w-full mb-3 py-2.5 text-xs font-bold text-cyan-400 border border-cyan-500/30 bg-cyan-950/20 hover:bg-cyan-900/40 rounded uppercase font-orbitron transition-all flex items-center justify-center gap-2 shadow-[0_0_10px_rgba(6,182,212,0.15)]",
+                html: () => `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> ${(typeof t === 'function' ? t('btn_refresh_playlist') : 'LÀM MỚI DANH SÁCH NHẠC')}`
+            },
+            loading: {
+                disabled: true,
+                className: "w-full mb-3 py-2.5 text-xs font-bold text-cyan-300 border border-cyan-500/50 bg-cyan-950/50 rounded uppercase font-orbitron transition-all flex items-center justify-center gap-2 shadow-[0_0_10px_rgba(6,182,212,0.25)] cursor-not-allowed opacity-80",
+                html: () => `<svg class="w-4 h-4 text-cyan-300 magic-loader shrink-0" viewBox="25 25 50 50" fill="none"><circle class="loader-track" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4" stroke-opacity="0.25"></circle><circle class="loader-path" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4" stroke-linecap="round"></circle><circle class="loader-core" r="4" cy="50" cx="50" fill="currentColor"></circle></svg> ${(typeof t === 'function' ? t('msg_loading_data') : 'ĐANG TẢI DỮ LIỆU...')}`
+            },
+            success: {
+                disabled: true,
+                className: "w-full mb-3 py-2.5 text-xs font-bold text-emerald-400 border border-emerald-500/60 bg-emerald-950/40 rounded uppercase font-orbitron transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(16,185,129,0.35)]",
+                html: () => `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg> ${(typeof t === 'function' ? (t('msg_sync_success_btn') || 'ĐÃ LÀM MỚI') : 'ĐÃ LÀM MỚI')}`
+            },
+            error: {
+                disabled: true,
+                className: "w-full mb-3 py-2.5 text-xs font-bold text-rose-400 border border-rose-500/60 bg-rose-950/40 rounded uppercase font-orbitron transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(244,63,94,0.35)]",
+                html: () => `<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg> ${(typeof t === 'function' ? (t('msg_sync_failed_btn') || 'LÀM MỚI THẤT BẠI') : 'LÀM MỚI THẤT BẠI')}`
+            }
         };
 
-        const setRefreshBtnLoading = (btn) => {
+        const setRefreshBtn = (btn, state) => {
             if (!btn) return;
-            btn.disabled = true;
-            btn.className = "w-full mb-3 py-2.5 text-xs font-bold text-cyan-300 border border-cyan-500/50 bg-cyan-950/50 rounded uppercase font-orbitron transition-all flex items-center justify-center gap-2 shadow-[0_0_10px_rgba(6,182,212,0.25)] cursor-not-allowed opacity-80";
-            btn.innerHTML = `<svg class="w-4 h-4 text-cyan-300 magic-loader shrink-0" viewBox="25 25 50 50" fill="none"><circle class="loader-track" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4" stroke-opacity="0.25"></circle><circle class="loader-path" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4" stroke-linecap="round"></circle><circle class="loader-core" r="4" cy="50" cx="50" fill="currentColor"></circle></svg> ${(typeof t === 'function' ? t('msg_loading_data') : 'ĐANG TẢI DỮ LIỆU...')}`;
-        };
-
-        const setRefreshBtnSuccess = (btn) => {
-            if (!btn) return;
-            btn.disabled = true;
-            btn.className = "w-full mb-3 py-2.5 text-xs font-bold text-emerald-400 border border-emerald-500/60 bg-emerald-950/40 rounded uppercase font-orbitron transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(16,185,129,0.35)]";
-            btn.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg> ${(typeof t === 'function' ? (t('msg_sync_success_btn') || 'ĐÃ LÀM MỚI') : 'ĐÃ LÀM MỚI')}`;
-        };
-
-        const setRefreshBtnError = (btn) => {
-            if (!btn) return;
-            btn.disabled = true;
-            btn.className = "w-full mb-3 py-2.5 text-xs font-bold text-rose-400 border border-rose-500/60 bg-rose-950/40 rounded uppercase font-orbitron transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(244,63,94,0.35)]";
-            btn.innerHTML = `<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg> ${(typeof t === 'function' ? (t('msg_sync_failed_btn') || 'LÀM MỚI THẤT BẠI') : 'LÀM MỚI THẤT BẠI')}`;
+            const { disabled, className, html } = REFRESH_STATES[state];
+            btn.disabled = disabled;
+            btn.className = className;
+            btn.innerHTML = html();
         };
 
         const refreshBtn = document.createElement('button');
         refreshBtn.id = 'refresh-playlist-btn';
-        setRefreshBtnDefault(refreshBtn);
+        setRefreshBtn(refreshBtn, 'default');
 
         refreshBtn.onclick = async () => {
-            setRefreshBtnLoading(refreshBtn);
-            
+            setRefreshBtn(refreshBtn, 'loading');
+
+            let error = null;
             try {
                 if (typeof window.refreshPlaylist === 'function') {
                     await window.refreshPlaylist(currentFilterTerm || '', true, { skipRender: true });
                 }
-                
-                // Re-render danh sách bài hát mới
-                renderSongList(currentFilterTerm || '', currentPlaylistIndices);
-
-                const currentBtn = document.getElementById('refresh-playlist-btn');
-                if (currentBtn) {
-                    setRefreshBtnSuccess(currentBtn);
-                    setTimeout(() => {
-                        const targetBtn = document.getElementById('refresh-playlist-btn');
-                        if (targetBtn) setRefreshBtnDefault(targetBtn);
-                    }, 2500);
-                }
             } catch (err) {
+                error = err || new Error();
                 console.error("[SongSelector] Lỗi làm mới playlist:", err);
-                
-                renderSongList(currentFilterTerm || '', currentPlaylistIndices);
+            }
 
-                const currentBtn = document.getElementById('refresh-playlist-btn');
-                if (currentBtn) {
-                    setRefreshBtnError(currentBtn);
-                    setTimeout(() => {
-                        const targetBtn = document.getElementById('refresh-playlist-btn');
-                        if (targetBtn) setRefreshBtnDefault(targetBtn);
-                    }, 2500);
-                }
+            // Re-render danh sách rồi báo kết quả trên nút mới
+            renderSongList(currentFilterTerm || '', currentPlaylistIndices);
+            const getBtn = () => document.getElementById('refresh-playlist-btn');
+            if (getBtn()) {
+                setRefreshBtn(getBtn(), error ? 'error' : 'success');
+                setTimeout(() => setRefreshBtn(getBtn(), 'default'), 2500);
+            }
 
-                // Thông báo lỗi chung
-                const errorMsg = err?.response?.data?.message || err?.message || (typeof t === 'function' ? t('msg_sync_failed') : 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra lại kết nối!');
-                if (typeof showCyberModal === 'function') {
-                    showCyberModal({ 
-                        title: (typeof t === 'function' ? t('error_title') : 'LỖI ĐỒNG BỘ'), 
-                        message: errorMsg, 
-                        type: 'alert' 
-                    });
-                }
+            // Thông báo lỗi chung
+            if (error && typeof showCyberModal === 'function') {
+                showCyberModal({
+                    title: (typeof t === 'function' ? t('error_title') : 'LỖI ĐỒNG BỘ'),
+                    message: error.response?.data?.message || error.message || (typeof t === 'function' ? t('msg_sync_failed') : 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra lại kết nối!'),
+                    type: 'alert'
+                });
             }
         };
         selector.appendChild(refreshBtn);
@@ -497,6 +447,25 @@ function renderSongList(filterTerm = null, specificIndices = null) {
     }
 }
 
+function collapsePanel(el, animate) {
+    if (typeof anime !== 'undefined') anime.remove(el);
+    const hide = () => {
+        el.classList.add('hidden');
+        Object.assign(el.style, { height: '', opacity: '', display: '', overflow: '' });
+    };
+    if (!animate) return hide();
+
+    el.style.overflow = 'hidden';
+    anime({
+        targets: el,
+        height: [el.offsetHeight + 'px', 0],
+        opacity: [1, 0],
+        duration: 240,
+        easing: 'easeInQuad',
+        complete: hide
+    });
+}
+
 function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, todayStr, isAppending = false) {
     if (!selector || !Array.isArray(batchIndices) || batchIndices.length === 0) return;
 
@@ -515,28 +484,32 @@ function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, 
         const isExpiredHide = dayHide && dayHide < todayStr;
         const isOutOrHidden = isHiddenStatus || isFutureShow || isExpiredHide;
 
-        let adminEyeBadgeHtml = '';
+        let badge = null;
         if (isAdmin && isOutOrHidden) {
-            if (isHiddenStatus) {
-                adminEyeBadgeHtml = `
-                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold font-orbitron bg-red-950/80 text-red-400 border border-red-500/40 shrink-0 select-none shadow-[0_0_8px_rgba(239,68,68,0.25)]" title="${typeof t === 'function' ? t('admin_status_hidden') : 'Admin: Bài hát đã ẩn (is_available = false)'}">
-                        <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
-                        <span>ẨN</span>
-                    </span>`;
-            } else if (isFutureShow) {
-                adminEyeBadgeHtml = `
-                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold font-orbitron bg-amber-950/80 text-amber-300 border border-amber-500/40 shrink-0 select-none shadow-[0_0_8px_rgba(245,158,11,0.25)]" title="Admin: Chưa đến ngày hiển thị (${dayShow})">
-                        <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                        <span>${dayShow}</span>
-                    </span>`;
-            } else if (isExpiredHide) {
-                adminEyeBadgeHtml = `
-                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold font-orbitron bg-orange-950/80 text-orange-400 border border-orange-500/40 shrink-0 select-none shadow-[0_0_8px_rgba(249,115,22,0.25)]" title="Admin: Đã hết hạn ngày hiển thị (${dayHide})">
-                        <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
-                        <span>HẾT HẠN</span>
-                    </span>`;
-            }
+            if (isHiddenStatus) badge = {
+                color: 'bg-red-950/80 text-red-400 border border-red-500/40 shadow-[0_0_8px_rgba(239,68,68,0.25)]',
+                title: `${typeof t === 'function' ? t('admin_status_hidden') : 'Admin: Bài hát đã ẩn (is_available = false)'}`,
+                label: `ẨN`,
+                icon: '<svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>'
+            };
+            else if (isFutureShow) badge = {
+                color: 'bg-amber-950/80 text-amber-300 border border-amber-500/40 shadow-[0_0_8px_rgba(245,158,11,0.25)]',
+                title: `Admin: Chưa đến ngày hiển thị (${dayShow})`,
+                label: `${dayShow}`,
+                icon: '<svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>'
+            };
+            else badge = {
+                color: 'bg-orange-950/80 text-orange-400 border border-orange-500/40 shadow-[0_0_8px_rgba(249,115,22,0.25)]',
+                title: `Admin: Đã hết hạn ngày hiển thị (${dayHide})`,
+                label: `HẾT HẠN`,
+                icon: '<svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>'
+            };
         }
+        const adminEyeBadgeHtml = badge ? `
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold font-orbitron shrink-0 select-none ${badge.color}" title="${badge.title}">
+                ${badge.icon}
+                <span>${badge.label}</span>
+            </span>` : '';
 
         const opt = document.createElement('div');
         const extraOptClasses = (isAdmin && isOutOrHidden) ? 'border-dashed border-red-500/30 bg-red-950/10' : 'border-cyan-500/15 bg-cyan-950/5';
@@ -547,7 +520,7 @@ function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, 
         opt.dataset.index = originalIndex;
         const isExpanded = (typeof currentPreviewIndex !== 'undefined' && currentPreviewIndex === originalIndex);
         const isKnownCached = (song.loaded && song.beats && song.beats.length > 4) || song._isCached === true;
-        
+
         opt.innerHTML = `
             <div class="song-option-main flex justify-between items-center gap-2.5 w-full pointer-events-none">
                 <div class="song-disc-wrap shrink-0 pointer-events-none" aria-hidden="true">
@@ -616,22 +589,9 @@ function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, 
         let clickTimeout = null;
         let lastClickTime = 0;
 
-        const playSongAction = async () => {
+        const playSongAction = () => {
             if (typeof playGameStartSound === 'function') playGameStartSound();
-            playlistRenderStartIndex = 0;
-            
-            let isPassed = await checkSongPassedStatus(song, originalIndex);
-            const isHelperMode = typeof isAnyHelperModeActive === 'function' ? isAnyHelperModeActive() : false;
-
-            if (isHelperMode || isPassed) {
-                promptPlayModeSelection((mode) => {
-                    window.chosenPlayMode = mode;
-                    changeSong(originalIndex, true);
-                });
-            } else {
-                window.chosenPlayMode = 'normal';
-                changeSong(originalIndex, true);
-            }
+            return startSong(song, originalIndex);
         };
 
         opt.addEventListener('click', async (e) => {
@@ -697,32 +657,7 @@ function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, 
                     if (details.classList.contains('hidden')) {
                         // Close other opened options
                         selector.querySelectorAll('.song-option-details').forEach(el => {
-                            if (!el.classList.contains('hidden') && el !== details) {
-                                if (typeof anime !== 'undefined') anime.remove(el);
-                                if (isAnimEnabled) {
-                                    el.style.overflow = 'hidden';
-                                    anime({
-                                        targets: el,
-                                        height: [el.offsetHeight + 'px', 0],
-                                        opacity: [1, 0],
-                                        duration: 240,
-                                        easing: 'easeInQuad',
-                                        complete: () => {
-                                            el.classList.add('hidden');
-                                            el.style.height = '';
-                                            el.style.opacity = '';
-                                            el.style.display = '';
-                                            el.style.overflow = '';
-                                        }
-                                    });
-                                } else {
-                                    el.classList.add('hidden');
-                                    el.style.height = '';
-                                    el.style.opacity = '';
-                                    el.style.display = '';
-                                    el.style.overflow = '';
-                                }
-                            }
+                            if (el !== details && !el.classList.contains('hidden')) collapsePanel(el, isAnimEnabled);
                         });
                         selector.querySelectorAll('.expand-icon').forEach(icon => {
                             if (icon !== expandIcon) icon.classList.remove('rotate-180');
@@ -732,7 +667,7 @@ function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, 
                         details.classList.remove('hidden');
                         if (expandIcon) expandIcon.classList.add('rotate-180');
                         if (typeof updateFeaturedDisc === 'function') updateFeaturedDisc(originalIndex);
-                        
+
                         // Check cache to show/enable clear button
                         if (opt.dataset.isCached === 'true' || opt.dataset.isCached === true) {
                             const cBtn = details.querySelector('.clear-cache-btn');
@@ -767,7 +702,7 @@ function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, 
                             details.style.opacity = '';
                             details.style.overflow = 'visible';
                         }
-                        
+
                         // Play preview automatically
                         if (typeof togglePreview === 'function') {
                             if (typeof window.checkSongUpdateWithBackend === 'function') {
@@ -786,31 +721,8 @@ function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, 
                         if (expandIcon) expandIcon.classList.remove('rotate-180');
                         // Stop preview when collapsed (with false to allow menu music resume)
                         if (typeof stopPreview === 'function') stopPreview(false);
-                        
-                        if (isAnimEnabled) {
-                            if (typeof anime !== 'undefined') anime.remove(details);
-                            details.style.overflow = 'hidden';
-                            anime({
-                                targets: details,
-                                height: [details.offsetHeight + 'px', 0],
-                                opacity: [1, 0],
-                                duration: 240,
-                                easing: 'easeInQuad',
-                                complete: () => {
-                                    details.classList.add('hidden');
-                                    details.style.height = '';
-                                    details.style.opacity = '';
-                                    details.style.display = '';
-                                    details.style.overflow = '';
-                                }
-                            });
-                        } else {
-                            details.classList.add('hidden');
-                            details.style.height = '';
-                            details.style.opacity = '';
-                            details.style.display = '';
-                            details.style.overflow = '';
-                        }
+
+                        collapsePanel(details, isAnimEnabled);
                     }
                 }
             }, 250);
@@ -837,7 +749,7 @@ function appendSongCardsBatch(selector, batchIndices, currentRenderId, isAdmin, 
             const jsonPromise = (typeof isBeatmapCached === 'function')
                 ? isBeatmapCached(song)
                 : ((beatmapKey && typeof isJsonCached === 'function') ? isJsonCached(beatmapKey) : Promise.resolve(false));
-            
+
             Promise.all([audioPromise, jsonPromise]).then(([isAudioCached, isJsonCached]) => {
                 if (currentRenderId !== renderId) return;
                 const isCached = isAudioCached || isJsonCached || (song.beats && song.beats.length > 4);
@@ -1023,6 +935,27 @@ function updateSongWaveBadge(index) {
 }
 window.updateSongWaveBadge = updateSongWaveBadge;
 
+const PREVIEW_STYLES = {
+    loading: {
+        btn: ['loading-state', 'text-pink-400', 'border-pink-500/50', 'bg-pink-950/40'],
+        iconStatic: 'wave-icon-static transition-all duration-300 transform opacity-0 scale-50 rotate-45 pointer-events-none',
+        iconAnimated: 'wave-icon-animated absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-0 scale-50 -rotate-90 pointer-events-none hidden',
+        iconLoading: 'wave-icon-loading absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-100 scale-100 rotate-0 pointer-events-none'
+    },
+    playing: {
+        btn: ['playing', 'text-pink-400', 'border-pink-500/80', 'shadow-[0_0_12px_rgba(236,72,153,0.6)]', 'bg-pink-950/60'],
+        iconStatic: 'wave-icon-static transition-all duration-300 transform opacity-0 scale-50 rotate-90 pointer-events-none hidden',
+        iconAnimated: 'wave-icon-animated absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-100 scale-100 rotate-0 pointer-events-none',
+        iconLoading: 'wave-icon-loading absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-0 scale-50 pointer-events-none hidden'
+    },
+    idle: {
+        btn: ['text-pink-400'],
+        iconStatic: 'wave-icon-static transition-all duration-300 transform opacity-100 scale-100 rotate-0 pointer-events-none',
+        iconAnimated: 'wave-icon-animated absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-0 scale-50 -rotate-90 pointer-events-none hidden',
+        iconLoading: 'wave-icon-loading absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-0 scale-50 pointer-events-none hidden'
+    }
+};
+
 function updatePreviewUI(index, state) {
     if (typeof index === 'undefined' || index === null || index === -1) return;
 
@@ -1044,54 +977,35 @@ function updatePreviewUI(index, state) {
     let iconLoading = btn.querySelector('.wave-icon-loading');
 
     if (!iconStatic || !iconAnimated || !iconLoading) {
-        return; 
+        return;
     }
 
     btn.classList.remove('playing', 'loading-state', 'text-pink-400', 'border-pink-500/50', 'border-pink-500/80', 'shadow-[0_0_12px_rgba(236,72,153,0.6)]', 'bg-pink-950/60', 'text-cyan-400', 'text-cyan-300', 'border-cyan-400/60', 'shadow-[0_0_8px_rgba(6,182,212,0.3)]');
 
-    const labelText = btn.querySelector('.label-text');
-    if (state === 'loading') {
-        btn.classList.add('loading-state', 'text-pink-400', 'border-pink-500/50', 'bg-pink-950/40');
-        if (iconStatic) iconStatic.className = 'wave-icon-static transition-all duration-300 transform opacity-0 scale-50 rotate-45 pointer-events-none';
-        if (iconAnimated) iconAnimated.className = 'wave-icon-animated absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-0 scale-50 -rotate-90 pointer-events-none hidden';
-        if (iconLoading) iconLoading.className = 'wave-icon-loading absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-100 scale-100 rotate-0 pointer-events-none';
-        if (labelText) labelText.classList.add('opacity-0');
-    } else if (state === 'playing') {
-        btn.classList.add('playing', 'text-pink-400', 'border-pink-500/80', 'shadow-[0_0_12px_rgba(236,72,153,0.6)]', 'bg-pink-950/60');
-        if (iconStatic) iconStatic.className = 'wave-icon-static transition-all duration-300 transform opacity-0 scale-50 rotate-90 pointer-events-none hidden';
-        if (iconLoading) iconLoading.className = 'wave-icon-loading absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-0 scale-50 pointer-events-none hidden';
-        if (iconAnimated) iconAnimated.className = 'wave-icon-animated absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-100 scale-100 rotate-0 pointer-events-none';
-        if (labelText) labelText.classList.add('opacity-0');
-    } else {
-        btn.classList.add('text-pink-400');
-        if (iconStatic) iconStatic.className = 'wave-icon-static transition-all duration-300 transform opacity-100 scale-100 rotate-0 pointer-events-none';
-        if (iconAnimated) iconAnimated.className = 'wave-icon-animated absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-0 scale-50 -rotate-90 pointer-events-none hidden';
-        if (iconLoading) iconLoading.className = 'wave-icon-loading absolute inset-0 flex items-center justify-center transition-all duration-300 transform opacity-0 scale-50 pointer-events-none hidden';
-        if (labelText) labelText.classList.remove('opacity-0');
-    }
+    const style = PREVIEW_STYLES[state] || PREVIEW_STYLES.idle;
+    btn.classList.add(...style.btn);
+    iconStatic.className = style.iconStatic;
+    iconAnimated.className = style.iconAnimated;
+    iconLoading.className = style.iconLoading;
+    btn.querySelector('.label-text')?.classList.toggle('opacity-0', state === 'loading' || state === 'playing');
 }
 
 async function showLeaderboard(songIndex, forceRefresh = false, targetMode = null) {
     const song = playlist[songIndex];
     if (!song || !song.id) {
         if (typeof showCyberModal === 'function') {
-            showCyberModal({ 
-            title: typeof t === 'function' ? t('lb_title') || "BẢNG XẾP HẠNG" : "BẢNG XẾP HẠNG", 
-            message: typeof t === 'function' ? t('lb_not_synced') || "Bài hát này chưa được đồng bộ từ Server." : "Bài hát này chưa được đồng bộ từ Server.", 
-            type: 'alert' 
-        });
+            showCyberModal({
+                title: typeof t === 'function' ? t('lb_title') || "BẢNG XẾP HẠNG" : "BẢNG XẾP HẠNG",
+                message: typeof t === 'function' ? t('lb_not_synced') || "Bài hát này chưa được đồng bộ từ Server." : "Bài hát này chưa được đồng bộ từ Server.",
+                type: 'alert'
+            });
         }
         return;
     }
 
     // Xác định chế độ mặc định ban đầu nếu không chỉ định targetMode
     let activeMode = targetMode;
-    if (!activeMode) {
-        if (window.EasyModeManager && window.EasyModeManager.isEnabled) activeMode = 'easy';
-        else if (window.AsianModeManager && window.AsianModeManager.isEnabled) activeMode = 'asian';
-        else if (window.HardModeManager && window.HardModeManager.isEnabled) activeMode = 'hard';
-        else activeMode = 'normal';
-    }
+    if (!activeMode) activeMode = getActiveMode(['easy', 'asian', 'hard']);
 
     const modeLabels = {
         easy: { name: 'EASY', color: 'text-emerald-400', border: 'border-emerald-500', bgActive: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50' },
@@ -1106,13 +1020,13 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
     const tabsHtml = `
         <div class="grid grid-cols-4 gap-1.5 mb-3 p-1 bg-black/40 rounded-lg border border-cyan-500/20 text-[11px] font-orbitron font-bold">
             ${['easy', 'normal', 'hard', 'asian'].map(m => {
-                const info = modeLabels[m];
-                const isActive = (m === activeMode);
-                const activeClass = isActive 
-                    ? `${info.bgActive} shadow-[0_0_8px_rgba(6,182,212,0.2)]` 
-                    : 'text-gray-400 hover:text-gray-200 border-transparent hover:bg-cyan-950/20';
-                return `<button type="button" class="lb-diff-tab py-1.5 px-1 rounded-md border text-center transition-all ${activeClass}" data-mode="${m}">${info.name}</button>`;
-            }).join('')}
+        const info = modeLabels[m];
+        const isActive = (m === activeMode);
+        const activeClass = isActive
+            ? `${info.bgActive} shadow-[0_0_8px_rgba(6,182,212,0.2)]`
+            : 'text-gray-400 hover:text-gray-200 border-transparent hover:bg-cyan-950/20';
+        return `<button type="button" class="lb-diff-tab py-1.5 px-1 rounded-md border text-center transition-all ${activeClass}" data-mode="${m}">${info.name}</button>`;
+    }).join('')}
         </div>
     `;
 
@@ -1188,6 +1102,16 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
         const response = await window.ApiService.getLeaderboard(song.id, params, options);
         const scores = response.data?.data || response.data || [];
 
+        const RANK_COLORS = [
+            'text-yellow-400 font-bold drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]',
+            'text-gray-200 font-bold',
+            'text-orange-400 font-bold'
+        ];
+        const getScoreByMode = {
+            easy: s => s.easy_mode_score ?? 0,
+            hard: s => s.hard_mode_score ?? s.rage_score ?? 0,
+            asian: s => s.asian_mode_score ?? 0
+        };
         let listHtml = '';
         if (scores.length === 0) {
             let t1 = typeof t === 'function' ? t('lb_no_score_1') : 'Chưa có ai đạt điểm trên chế độ ';
@@ -1195,24 +1119,15 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
             listHtml = `<div class="h-full flex flex-col items-center justify-center text-gray-400 text-xs font-orbitron py-10"><p>${t1}<strong class="${currentModeInfo.color}">${currentModeInfo.name}</strong>${t2}</p></div>`;
         } else {
             scores.forEach((s, idx) => {
-                let colorClass = idx === 0 ? "text-yellow-400 font-bold drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]" : (idx === 1 ? "text-gray-200 font-bold" : (idx === 2 ? "text-orange-400 font-bold" : "text-gray-300"));
-                
+                const colorClass = RANK_COLORS[idx] || 'text-gray-300';
+
                 // Lấy chính xác điểm số theo đúng chế độ đang chọn
-                let scoreValue = 0;
-                if (activeMode === 'easy') {
-                    scoreValue = s.easy_mode_score ?? 0;
-                } else if (activeMode === 'hard') {
-                    scoreValue = s.hard_mode_score ?? s.rage_score ?? 0;
-                } else if (activeMode === 'asian') {
-                    scoreValue = s.asian_mode_score ?? 0;
-                } else {
-                    scoreValue = s.score ?? 0;
-                }
+                const scoreValue = getScoreByMode[activeMode]?.(s) ?? s.score ?? 0;
 
                 listHtml += `
                 <div class="flex justify-between items-center bg-cyan-950/30 border border-cyan-500/20 p-2.5 rounded-lg hover:border-cyan-400/50 transition-all h-[44px]">
                     <div class="flex items-center gap-3">
-                        <span class="w-6 text-center text-xs font-orbitron ${colorClass}">#${idx+1}</span>
+                        <span class="w-6 text-center text-xs font-orbitron ${colorClass}">#${idx + 1}</span>
                         <span class="text-xs font-bold text-white truncate max-w-[130px] font-orbitron">${s.user?.realname || s.user?.username || 'Unknown'}</span>
                     </div>
                     <div class="flex flex-col items-end">
@@ -1274,13 +1189,13 @@ if (songSearchInput) {
     songSearchInput.addEventListener('input', (e) => {
         const term = e.target.value;
         if (songSearchClearBtn) songSearchClearBtn.classList.toggle('hidden', term.length === 0);
-        
+
         if (searchTimeoutId) clearTimeout(searchTimeoutId);
-        
+
         searchTimeoutId = setTimeout(async () => {
             const selector = document.getElementById('song-selector');
             if (selector) selector.innerHTML = `<div class="p-4 text-center text-cyan-400 font-orbitron animate-pulse">${typeof t === 'function' ? t('msg_searching') : 'ĐANG TÌM KIẾM...'}</div>`;
-            
+
             if (typeof window.refreshPlaylist === 'function') {
                 await window.refreshPlaylist(term);
             }
@@ -1308,10 +1223,10 @@ if (songSearchClearBtn) {
         songSearchInput.value = '';
         songSearchClearBtn.classList.add('hidden');
         songSearchInput.focus();
-        
+
         const selector = document.getElementById('song-selector');
         if (selector) selector.innerHTML = `<div class="p-4 text-center text-cyan-400 font-orbitron animate-pulse">${typeof t === 'function' ? t('msg_loading_data') : 'ĐANG TẢI DỮ LIỆU...'}</div>`;
-        
+
         if (typeof window.refreshPlaylist === 'function') {
             await window.refreshPlaylist('');
         }
@@ -1338,12 +1253,12 @@ if (typeof playlist !== 'undefined' && playlist.length > 0) {
  *   - onSelect    : callback(value) khi người dùng chọn một item
  */
 function initSearchableFilterDropdown(cfg) {
-    const btn      = document.getElementById(cfg.btnId);
+    const btn = document.getElementById(cfg.btnId);
     const dropdown = document.getElementById(cfg.dropdownId);
     const searchEl = document.getElementById(cfg.searchId);
-    const listEl   = document.getElementById(cfg.listId);
-    const hidden   = document.getElementById(cfg.hiddenId);
-    const labelEl  = document.getElementById(cfg.labelId);
+    const listEl = document.getElementById(cfg.listId);
+    const hidden = document.getElementById(cfg.hiddenId);
+    const labelEl = document.getElementById(cfg.labelId);
     if (!btn || !dropdown || !listEl || !hidden || !labelEl) return;
 
     function getAllLabel() {
@@ -1381,6 +1296,13 @@ function initSearchableFilterDropdown(cfg) {
         });
         const section = document.getElementById('song-search-filter-section');
         if (section) section.classList.remove('has-open-dropdown');
+    }
+
+    // Nhãn của option tĩnh có value tương ứng, không có thì dùng fallback
+    function getStaticLabel(value, fallback) {
+        const opt = cfg.staticOptions.find(o => o.value === value);
+        if (!opt) return fallback;
+        return (typeof t === 'function' && t(opt.labelKey)) || opt.defaultText;
     }
 
     // Toggle mở/đóng
@@ -1509,12 +1431,9 @@ function initSearchableFilterDropdown(cfg) {
 
     function select(value, display) {
         hidden.value = value;
-        if (cfg.staticOptions) {
-            const matched = cfg.staticOptions.find(o => o.value === value);
-            labelEl.textContent = matched ? (typeof t === 'function' ? (t(matched.labelKey) || matched.defaultText) : matched.defaultText) : display;
-        } else {
-            labelEl.textContent = value ? value.toUpperCase() : getAllLabel();
-        }
+        labelEl.textContent = cfg.staticOptions
+            ? getStaticLabel(value, display)
+            : (value ? value.toUpperCase() : getAllLabel());
 
         const svg = btn.querySelector('svg');
         if (svg) svg.classList.remove('rotate-180');
@@ -1533,27 +1452,20 @@ function initSearchableFilterDropdown(cfg) {
     }
 
     // Expose hàm cập nhật danh sách items từ bên ngoài
-    btn._updateItems = function(items) {
+    btn._updateItems = function (items) {
         hidden.dataset.allItems = JSON.stringify(items);
         renderList(searchEl ? searchEl.value : '');
     };
     btn._getValue = () => hidden.value;
     btn._setValue = (v, display) => {
         hidden.value = v;
-        if (cfg.staticOptions) {
-            const matched = cfg.staticOptions.find(o => o.value === v);
-            labelEl.textContent = matched ? (typeof t === 'function' ? (t(matched.labelKey) || matched.defaultText) : matched.defaultText) : getAllLabel();
-        } else {
-            labelEl.textContent = v ? v.toUpperCase() : getAllLabel();
-        }
+        labelEl.textContent = cfg.staticOptions
+            ? getStaticLabel(v, getAllLabel())
+            : (v ? v.toUpperCase() : getAllLabel());
     };
     btn._refreshLabel = () => {
-        if (cfg.staticOptions) {
-            const matched = cfg.staticOptions.find(o => o.value === hidden.value);
-            labelEl.textContent = matched ? (typeof t === 'function' ? (t(matched.labelKey) || matched.defaultText) : matched.defaultText) : getAllLabel();
-        } else if (!hidden.value) {
-            labelEl.textContent = getAllLabel();
-        }
+        if (cfg.staticOptions) labelEl.textContent = getStaticLabel(hidden.value, getAllLabel());
+        else if (!hidden.value) labelEl.textContent = getAllLabel();
         renderList(searchEl ? searchEl.value : '');
     };
 }
@@ -1572,12 +1484,12 @@ function populateFilterDropdowns(force = false) {
     // Ưu tiên dùng filter_options từ API (toàn bộ DB) nếu có
     if (window.apiFilterOptions) {
         artists = (window.apiFilterOptions.artists || []).filter(a => a && a !== 'Unknown').map(a => a.trim()).sort();
-        genres  = (window.apiFilterOptions.genres  || []).filter(g => g).map(g => g.trim()).sort();
+        genres = (window.apiFilterOptions.genres || []).filter(g => g).map(g => g.trim()).sort();
         copyrights = (window.apiFilterOptions.copyright_statuses || window.apiFilterOptions.copyrights || []).filter(c => c).map(c => c.trim()).sort();
     } else {
         // Fallback: scan local playlist (offline hoặc chưa load xong)
         const artistSet = new Set();
-        const genreSet  = new Set();
+        const genreSet = new Set();
         const copyrightSet = new Set();
         playlist.forEach(song => {
             if (song.artist && song.artist !== 'Unknown') artistSet.add(song.artist.trim());
@@ -1586,7 +1498,7 @@ function populateFilterDropdowns(force = false) {
             if (cp && cp.trim()) copyrightSet.add(cp.trim());
         });
         artists = Array.from(artistSet).sort();
-        genres  = Array.from(genreSet).sort();
+        genres = Array.from(genreSet).sort();
         copyrights = Array.from(copyrightSet).sort();
     }
 
@@ -1603,14 +1515,14 @@ function populateFilterDropdowns(force = false) {
     if (!_songFilterArtistInited) {
         _songFilterArtistInited = true;
         initSearchableFilterDropdown({
-            btnId:      'song-filter-artist-btn',
+            btnId: 'song-filter-artist-btn',
             dropdownId: 'song-filter-artist-dropdown',
-            searchId:   'song-filter-artist-search',
-            listId:     'song-filter-artist-list',
-            hiddenId:   'song-filter-artist',
-            labelId:    'song-filter-artist-label',
-            allKey:     'filter_all_artists',
-            allLabel:   typeof t === 'function' ? t('filter_all_artists') : 'TẤT CẢ CA SĨ',
+            searchId: 'song-filter-artist-search',
+            listId: 'song-filter-artist-list',
+            hiddenId: 'song-filter-artist',
+            labelId: 'song-filter-artist-label',
+            allKey: 'filter_all_artists',
+            allLabel: typeof t === 'function' ? t('filter_all_artists') : 'TẤT CẢ CA SĨ',
             onSelect: (value) => {
                 window.selectedArtistFilter = value;
                 playlistRenderStartIndex = 0;
@@ -1623,14 +1535,14 @@ function populateFilterDropdowns(force = false) {
     if (!_songFilterGenreInited) {
         _songFilterGenreInited = true;
         initSearchableFilterDropdown({
-            btnId:      'song-filter-genre-btn',
+            btnId: 'song-filter-genre-btn',
             dropdownId: 'song-filter-genre-dropdown',
-            searchId:   'song-filter-genre-search',
-            listId:     'song-filter-genre-list',
-            hiddenId:   'song-filter-genre',
-            labelId:    'song-filter-genre-label',
-            allKey:     'filter_all_genres',
-            allLabel:   typeof t === 'function' ? t('filter_all_genres') : 'TẤT CẢ THỂ LOẠI',
+            searchId: 'song-filter-genre-search',
+            listId: 'song-filter-genre-list',
+            hiddenId: 'song-filter-genre',
+            labelId: 'song-filter-genre-label',
+            allKey: 'filter_all_genres',
+            allLabel: typeof t === 'function' ? t('filter_all_genres') : 'TẤT CẢ THỂ LOẠI',
             onSelect: (value) => {
                 window.selectedGenreFilter = value;
                 playlistRenderStartIndex = 0;
@@ -1643,13 +1555,13 @@ function populateFilterDropdowns(force = false) {
     if (!_songFilterCopyrightInited) {
         _songFilterCopyrightInited = true;
         initSearchableFilterDropdown({
-            btnId:      'song-filter-copyright-btn',
+            btnId: 'song-filter-copyright-btn',
             dropdownId: 'song-filter-copyright-dropdown',
-            listId:     'song-filter-copyright-list',
-            hiddenId:   'song-filter-copyright',
-            labelId:    'song-filter-copyright-label',
-            allKey:     'filter_all_copyright',
-            allLabel:   typeof t === 'function' ? t('filter_all_copyright') : 'BẢN QUYỀN: TẤT CẢ',
+            listId: 'song-filter-copyright-list',
+            hiddenId: 'song-filter-copyright',
+            labelId: 'song-filter-copyright-label',
+            allKey: 'filter_all_copyright',
+            allLabel: typeof t === 'function' ? t('filter_all_copyright') : 'BẢN QUYỀN: TẤT CẢ',
             onSelect: (value) => {
                 window.selectedCopyrightFilter = value;
                 playlistRenderStartIndex = 0;
@@ -1661,11 +1573,11 @@ function populateFilterDropdowns(force = false) {
     }
 
     // Cập nhật danh sách items vào dropdown
-    const artistBtn    = document.getElementById('song-filter-artist-btn');
-    const genreBtn     = document.getElementById('song-filter-genre-btn');
+    const artistBtn = document.getElementById('song-filter-artist-btn');
+    const genreBtn = document.getElementById('song-filter-genre-btn');
     const copyrightBtn = document.getElementById('song-filter-copyright-btn');
     if (artistBtn && artistBtn._updateItems) artistBtn._updateItems(artists);
-    if (genreBtn  && genreBtn._updateItems)  genreBtn._updateItems(genres);
+    if (genreBtn && genreBtn._updateItems) genreBtn._updateItems(genres);
     if (copyrightBtn && copyrightBtn._updateItems) copyrightBtn._updateItems(copyrights.length > 0 ? copyrights : ['No copyright', 'Claimed']);
 }
 
@@ -1688,38 +1600,20 @@ function resetSongFilters() {
     window.selectedGenreFilter = '';
     window.selectedCopyrightFilter = '';
 
-    // Reset Artist dropdown UI & label
-    const artistHidden = document.getElementById('song-filter-artist');
-    const artistBtn = document.getElementById('song-filter-artist-btn');
-    const artistLabel = document.getElementById('song-filter-artist-label');
-    if (artistHidden) artistHidden.value = '';
-    if (artistBtn && typeof artistBtn._setValue === 'function') {
-        artistBtn._setValue('');
-    } else if (artistLabel) {
-        artistLabel.textContent = typeof t === 'function' ? t('filter_all_artists') : 'TẤT CẢ CA SĨ';
-    }
-
-    // Reset Genre dropdown UI & label
-    const genreHidden = document.getElementById('song-filter-genre');
-    const genreBtn = document.getElementById('song-filter-genre-btn');
-    const genreLabel = document.getElementById('song-filter-genre-label');
-    if (genreHidden) genreHidden.value = '';
-    if (genreBtn && typeof genreBtn._setValue === 'function') {
-        genreBtn._setValue('');
-    } else if (genreLabel) {
-        genreLabel.textContent = typeof t === 'function' ? t('filter_all_genres') : 'TẤT CẢ THỂ LOẠI';
-    }
-
-    // Reset Copyright dropdown UI & label
-    const copyrightHidden = document.getElementById('song-filter-copyright');
-    const copyrightBtn = document.getElementById('song-filter-copyright-btn');
-    const copyrightLabel = document.getElementById('song-filter-copyright-label');
-    if (copyrightHidden) copyrightHidden.value = '';
-    if (copyrightBtn && typeof copyrightBtn._setValue === 'function') {
-        copyrightBtn._setValue('');
-    } else if (copyrightLabel) {
-        copyrightLabel.textContent = typeof t === 'function' ? t('filter_all_copyright') : 'BẢN QUYỀN: TẤT CẢ';
-    }
+    // Reset UI & label của 3 dropdown
+    [
+        ['artist', 'filter_all_artists', 'TẤT CẢ CA SĨ'],
+        ['genre', 'filter_all_genres', 'TẤT CẢ THỂ LOẠI'],
+        ['copyright', 'filter_all_copyright', 'BẢN QUYỀN: TẤT CẢ']
+    ].forEach(([name, key, fallback]) => {
+        const id = `song-filter-${name}`;
+        const hidden = document.getElementById(id);
+        const btn = document.getElementById(`${id}-btn`);
+        const label = document.getElementById(`${id}-label`);
+        if (hidden) hidden.value = '';
+        if (typeof btn?._setValue === 'function') btn._setValue('');
+        else if (label) label.textContent = typeof t === 'function' ? t(key) : fallback;
+    });
 
     playlistRenderStartIndex = 0;
 
@@ -1752,32 +1646,35 @@ initSongFilters();
 
 // Dismiss play mode modal logic is handled globally elsewhere
 
-function promptPlayModeSelection(onSelect) {
-    const isAsian = window.AsianModeManager && window.AsianModeManager.isEnabled;
-    const isHard  = window.HardModeManager && window.HardModeManager.isEnabled;
-    const isEasy  = window.EasyModeManager && window.EasyModeManager.isEnabled;
-
-    let normalBorderBg = "border-cyan-500/30 bg-cyan-950/20 hover:border-cyan-400 hover:bg-cyan-900/40";
-    let normalTitleColor = "text-cyan-400";
-    let endlessBorderBg = "border-pink-500/30 bg-pink-950/20 hover:border-pink-400 hover:bg-pink-900/40 shadow-[0_0_15px_rgba(236,72,153,0.05)] hover:shadow-[0_0_15px_rgba(236,72,153,0.15)]";
-    let endlessTitleColor = "text-pink-400";
-
-    if (isAsian) {
-        normalBorderBg = "border-red-500/40 bg-red-950/30 hover:border-red-400 hover:bg-red-900/50";
-        normalTitleColor = "text-red-400";
-        endlessBorderBg = "border-rose-500/50 bg-rose-950/40 hover:border-rose-400 hover:bg-rose-900/60 shadow-[0_0_15px_rgba(225,29,72,0.2)] hover:shadow-[0_0_20px_rgba(225,29,72,0.4)]";
-        endlessTitleColor = "text-rose-400";
-    } else if (isHard) {
-        normalBorderBg = "border-yellow-500/40 bg-yellow-950/30 hover:border-yellow-400 hover:bg-yellow-900/50";
-        normalTitleColor = "text-yellow-400";
-        endlessBorderBg = "border-orange-500/50 bg-orange-950/40 hover:border-orange-400 hover:bg-orange-900/60 shadow-[0_0_15px_rgba(249,115,22,0.2)] hover:shadow-[0_0_20px_rgba(249,115,22,0.4)]";
-        endlessTitleColor = "text-orange-400";
-    } else if (isEasy) {
-        normalBorderBg = "border-emerald-500/40 bg-emerald-950/30 hover:border-emerald-400 hover:bg-emerald-900/50";
-        normalTitleColor = "text-emerald-400";
-        endlessBorderBg = "border-teal-500/50 bg-teal-950/40 hover:border-teal-400 hover:bg-teal-900/60 shadow-[0_0_15px_rgba(20,184,166,0.2)] hover:shadow-[0_0_20px_rgba(20,184,166,0.4)]";
-        endlessTitleColor = "text-teal-400";
+const PLAY_MODE_THEMES = {
+    normal: {
+        normalBorderBg: "border-cyan-500/30 bg-cyan-950/20 hover:border-cyan-400 hover:bg-cyan-900/40",
+        normalTitleColor: "text-cyan-400",
+        endlessBorderBg: "border-pink-500/30 bg-pink-950/20 hover:border-pink-400 hover:bg-pink-900/40 shadow-[0_0_15px_rgba(236,72,153,0.05)] hover:shadow-[0_0_15px_rgba(236,72,153,0.15)]",
+        endlessTitleColor: "text-pink-400"
+    },
+    asian: {
+        normalBorderBg: "border-red-500/40 bg-red-950/30 hover:border-red-400 hover:bg-red-900/50",
+        normalTitleColor: "text-red-400",
+        endlessBorderBg: "border-rose-500/50 bg-rose-950/40 hover:border-rose-400 hover:bg-rose-900/60 shadow-[0_0_15px_rgba(225,29,72,0.2)] hover:shadow-[0_0_20px_rgba(225,29,72,0.4)]",
+        endlessTitleColor: "text-rose-400"
+    },
+    hard: {
+        normalBorderBg: "border-yellow-500/40 bg-yellow-950/30 hover:border-yellow-400 hover:bg-yellow-900/50",
+        normalTitleColor: "text-yellow-400",
+        endlessBorderBg: "border-orange-500/50 bg-orange-950/40 hover:border-orange-400 hover:bg-orange-900/60 shadow-[0_0_15px_rgba(249,115,22,0.2)] hover:shadow-[0_0_20px_rgba(249,115,22,0.4)]",
+        endlessTitleColor: "text-orange-400"
+    },
+    easy: {
+        normalBorderBg: "border-emerald-500/40 bg-emerald-950/30 hover:border-emerald-400 hover:bg-emerald-900/50",
+        normalTitleColor: "text-emerald-400",
+        endlessBorderBg: "border-teal-500/50 bg-teal-950/40 hover:border-teal-400 hover:bg-teal-900/60 shadow-[0_0_15px_rgba(20,184,166,0.2)] hover:shadow-[0_0_20px_rgba(20,184,166,0.4)]",
+        endlessTitleColor: "text-teal-400"
     }
+};
+
+function promptPlayModeSelection(onSelect) {
+    const { normalBorderBg, normalTitleColor, endlessBorderBg, endlessTitleColor } = PLAY_MODE_THEMES[getActiveMode()];
 
     const messageHtml = `
         <div class="flex flex-col gap-3 py-4 w-full">
@@ -1889,6 +1786,19 @@ function updateFeaturedDisc(songIndex) {
 }
 window.updateFeaturedDisc = updateFeaturedDisc;
 
+async function startSong(song, index) {
+    playlistRenderStartIndex = 0;
+    const isPassed = await checkSongPassedStatus(song, index);
+    const isHelperMode = typeof isAnyHelperModeActive === 'function' && isAnyHelperModeActive();
+    const play = (mode) => {
+        window.chosenPlayMode = mode;
+        changeSong(index, true);
+    };
+
+    if (isHelperMode || isPassed) promptPlayModeSelection(play);
+    else play('normal');
+}
+
 async function playFeaturedSong() {
     const list = (typeof activePlaylist !== 'undefined' && activePlaylist.length) ? activePlaylist : ((typeof playlist !== 'undefined' && playlist.length) ? playlist : []);
     if (!list || list.length === 0) return;
@@ -1900,28 +1810,7 @@ async function playFeaturedSong() {
     if (typeof playClickSound === 'function') playClickSound();
     if (typeof playGameStartSound === 'function') playGameStartSound();
 
-    if (typeof playlistRenderStartIndex !== 'undefined') {
-        playlistRenderStartIndex = 0;
-    }
-
-    let isPassed = false;
-    if (typeof checkSongPassedStatus === 'function') {
-        isPassed = await checkSongPassedStatus(song, targetIndex);
-    }
-    const isHelperMode = typeof isAnyHelperModeActive === 'function' ? isAnyHelperModeActive() : false;
-
-    if (isHelperMode || isPassed) {
-        if (typeof promptPlayModeSelection === 'function') {
-            promptPlayModeSelection((mode) => {
-                window.chosenPlayMode = mode;
-                changeSong(targetIndex, true);
-            });
-            return;
-        }
-    }
-
-    window.chosenPlayMode = 'normal';
-    changeSong(targetIndex, true);
+    await startSong(song, targetIndex);
 }
 window.playFeaturedSong = playFeaturedSong;
 
