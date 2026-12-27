@@ -320,8 +320,13 @@ if (document.readyState === 'loading') {
 
 // --- MENU AUDIO HELPERS (dùng chung cho nhiều nhánh trong changeSong) ---
 function getMenuTargetVolume() {
-    if (typeof isMenuMuted !== 'undefined' && isMenuMuted) return 0;
-    return typeof menuVolume !== 'undefined' ? menuVolume : 0.5;
+    const volume = typeof isMenuMuted !== 'undefined' && isMenuMuted
+        ? 0
+        : (typeof menuVolume !== 'undefined' ? menuVolume : 0.5);
+    const masterMultiplier = typeof window.getMasterVolumeMultiplier === 'function'
+        ? window.getMasterVolumeMultiplier()
+        : 1;
+    return volume * masterMultiplier;
 }
 
 // Mở lại filter + gain của nhạc menu (ramp 0.1s). Yêu cầu menuFilterNode/menuGainNode tồn tại.
@@ -1185,7 +1190,7 @@ async function changeSong(index, autoStart = false) {
                         }
                         if (menuGainNode) {
                             menuGainNode.gain.cancelScheduledValues(now);
-                            menuGainNode.gain.setValueAtTime((typeof isMenuMuted !== 'undefined' && isMenuMuted ? 0 : menuVolume), now);
+                            menuGainNode.gain.setValueAtTime(getMenuTargetVolume(), now);
                         }
                         if (gainNode) {
                             gainNode.gain.cancelScheduledValues(now);
@@ -1193,7 +1198,7 @@ async function changeSong(index, autoStart = false) {
                         }
                     } else {
                         if (menuFilterNode) menuFilterNode.frequency.value = 22050;
-                        if (menuGainNode) menuGainNode.gain.value = menuVolume;
+                        if (menuGainNode) menuGainNode.gain.value = getMenuTargetVolume();
                         if (gainNode) gainNode.gain.value = gameVolume;
                     }
 

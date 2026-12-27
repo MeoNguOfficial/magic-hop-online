@@ -63,6 +63,9 @@ function initAudio() {
                 menuAudio.load();
                 const isIntro = (typeof window.isIntroActive === 'function' && window.isIntroActive()) || !window.introCompleted;
                 if (!isIntro && typeof startScreen !== 'undefined' && startScreen.style.display !== 'none' && currentPreviewIndex === -1) {
+                    if (!audioCtx || useAudioContextFallback) {
+                        menuAudio.volume = getMenuTargetVolume();
+                    }
                     const playPromise = menuAudio.play();
                     if (playPromise !== undefined) {
                         playPromise.catch(e => { setTimeout(() => { menuAudio.play().catch(()=>{}); }, 50); });
@@ -198,7 +201,7 @@ function initAudio() {
         menuFilterNode.type = 'lowpass';
         menuFilterNode.frequency.value = 22050;
         menuGainNode = audioCtx.createGain();
-        menuGainNode.gain.value = menuVolume;
+        menuGainNode.gain.value = getMenuTargetVolume();
         menuSource.connect(menuGainNode);
         menuGainNode.connect(menuFilterNode);
         menuFilterNode.connect(audioCtx.destination);
@@ -603,10 +606,10 @@ function stopPreview(immediate = false) {
                 const now = audioCtx.currentTime;
                 menuGainNode.gain.cancelScheduledValues(now);
                 menuGainNode.gain.setValueAtTime(menuGainNode.gain.value, now);
-                const targetMenuVol = (typeof isMenuMuted !== 'undefined' && isMenuMuted) ? 0 : (typeof menuVolume !== 'undefined' ? menuVolume : 0.6);
+                const targetMenuVol = getMenuTargetVolume();
                 menuGainNode.gain.linearRampToValueAtTime(targetMenuVol, now + 1.0);
             } else if (!audioCtx && menuAudio) {
-                menuAudio.volume = (typeof isMenuMuted !== 'undefined' && isMenuMuted) ? 0 : (typeof menuVolume !== 'undefined' ? menuVolume : 0.6);
+                menuAudio.volume = getMenuTargetVolume();
             }
             if (typeof menuAudio !== 'undefined' && menuAudio) {
                 const playPromise = menuAudio.play();
@@ -1066,7 +1069,7 @@ window.addEventListener('focus', () => {
                         menuGainNode.gain.cancelScheduledValues(now);
                         const currentVal = (typeof menuGainNode.gain.value === 'number' && !isNaN(menuGainNode.gain.value)) ? Math.max(0, menuGainNode.gain.value) : 0;
                         menuGainNode.gain.setValueAtTime(currentVal, now);
-                        const targetVol = (typeof isMenuMuted !== 'undefined' && isMenuMuted) ? 0 : (typeof menuVolume !== 'undefined' ? menuVolume : 0.5);
+                        const targetVol = getMenuTargetVolume();
                         menuGainNode.gain.linearRampToValueAtTime(targetVol, now + fadeDuration);
                     }
                 } else if (wasGameOverDefaultPlaying && typeof gameOverDefaultAudio !== 'undefined' && gameOverDefaultAudio) {

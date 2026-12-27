@@ -64,6 +64,7 @@ const VALID_LOCAL_STORAGE_KEYS = new Set([
     'mfxGameOverVolume',
     'uiVolume',
     'breakBlockVolume',
+    'isMasterMuted',
     'isMenuMuted',
     'isPreviewMuted',
     'isPlaySfxMuted',
@@ -1045,6 +1046,8 @@ let uiVolume = localStorage.getItem('uiVolume') !== null ? parseFloat(localStora
 let breakBlockVolume = localStorage.getItem('breakBlockVolume') !== null ? parseFloat(localStorage.getItem('breakBlockVolume')) : 0.8;
 
 let isMasterMuted = localStorage.getItem('isMasterMuted') === 'true';
+// Khai báo ngay khi load để file khác lấy được đúng âm lượng tổng
+window.getMasterVolumeMultiplier = () => isMasterMuted ? 0 : masterVolume;
 let isMenuMuted = localStorage.getItem('isMenuMuted') === 'true';
 let isPreviewMuted = localStorage.getItem('isPreviewMuted') === 'true';
 let isPlaySfxMuted = localStorage.getItem('isPlaySfxMuted') === 'true';
@@ -1800,12 +1803,11 @@ function applySettings() {
     const masterVolumeSlider = document.getElementById('master-volume-slider');
     const masterVolumeValue = document.getElementById('master-volume-value');
     if (masterVolumeSlider) {
-        masterVolume = parseFloat(masterVolumeSlider.value);
-        window.debouncedLocalStorageSet('masterVolume', masterVolume);
+        // Chỉ đồng bộ UI từ biến: tránh giá trị mặc định của HTML ghi đè giá trị đã lưu
+        masterVolumeSlider.value = masterVolume;
         if (masterVolumeValue) masterVolumeValue.innerText = Math.round(masterVolume * 100) + '%';
     }
-    const masterMult = isMasterMuted ? 0 : masterVolume;
-    window.getMasterVolumeMultiplier = () => masterMult;
+    const masterMult = window.getMasterVolumeMultiplier();
     if (menuVolumeSlider) {
         menuVolume = parseFloat(menuVolumeSlider.value);
         window.debouncedLocalStorageSet('menuVolume', menuVolume);
@@ -2433,7 +2435,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (masterVolumeSliderEl) {
         masterVolumeSliderEl.value = masterVolume;
         if (masterVolumeValueEl) masterVolumeValueEl.innerText = Math.round(masterVolume * 100) + '%';
-        masterVolumeSliderEl.addEventListener('input', applySettings);
+        masterVolumeSliderEl.addEventListener('input', () => {
+            masterVolume = parseFloat(masterVolumeSliderEl.value);
+            localStorage.setItem('masterVolume', masterVolume); // lưu ngay, không debounce
+            applySettings();
+        });
     }
     const btnMuteMaster = document.getElementById('btn-mute-master');
     if (btnMuteMaster) {

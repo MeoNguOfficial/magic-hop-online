@@ -358,7 +358,7 @@ window.MusicPlayer = {
                     const now = audioCtx.currentTime;
                     menuGainNode.gain.cancelScheduledValues(now);
                     menuGainNode.gain.setValueAtTime(menuGainNode.gain.value, now);
-                    menuGainNode.gain.linearRampToValueAtTime(typeof menuVolume !== 'undefined' ? (isMenuMuted ? 0 : menuVolume) : 0.5, now + 0.5);
+                    menuGainNode.gain.linearRampToValueAtTime(getMenuTargetVolume(), now + 0.5);
                     if (typeof menuAudio !== 'undefined' && menuAudio) {
                         const playPromise = menuAudio.play();
                         if (playPromise !== undefined) {
@@ -366,7 +366,7 @@ window.MusicPlayer = {
                         }
                     }
                 } else if (typeof menuAudio !== 'undefined' && menuAudio && (typeof currentPreviewIndex === 'undefined' || currentPreviewIndex === -1)) {
-                    menuAudio.volume = typeof menuVolume !== 'undefined' ? (isMenuMuted ? 0 : menuVolume) : 0.5;
+                    menuAudio.volume = getMenuTargetVolume();
                     const playPromise = menuAudio.play();
                     if (playPromise !== undefined) {
                         playPromise.catch(e => { setTimeout(() => { menuAudio.play().catch(()=>{}); }, 50); });
@@ -382,7 +382,7 @@ window.MusicPlayer = {
                 if (typeof audioCtx !== 'undefined' && audioCtx && typeof menuGainNode !== 'undefined' && menuGainNode && (typeof currentPreviewIndex === 'undefined' || currentPreviewIndex === -1)) {
                     const now = audioCtx.currentTime;
                     menuGainNode.gain.cancelScheduledValues(now);
-                    menuGainNode.gain.setValueAtTime(typeof menuVolume !== 'undefined' ? (isMenuMuted ? 0 : menuVolume) : 0.5, now);
+                    menuGainNode.gain.setValueAtTime(getMenuTargetVolume(), now);
                     if (typeof menuAudio !== 'undefined' && menuAudio) {
                         const playPromise = menuAudio.play();
                         if (playPromise !== undefined) {
@@ -390,7 +390,7 @@ window.MusicPlayer = {
                         }
                     }
                 } else if (typeof menuAudio !== 'undefined' && menuAudio && (typeof currentPreviewIndex === 'undefined' || currentPreviewIndex === -1)) {
-                    menuAudio.volume = typeof menuVolume !== 'undefined' ? (isMenuMuted ? 0 : menuVolume) : 0.5;
+                    menuAudio.volume = getMenuTargetVolume();
                     const playPromise = menuAudio.play();
                     if (playPromise !== undefined) {
                         playPromise.catch(e => { setTimeout(() => { menuAudio.play().catch(()=>{}); }, 50); });

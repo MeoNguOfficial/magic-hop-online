@@ -1729,7 +1729,7 @@ async function initThree() {
                         const now = audioCtx.currentTime;
                         menuGainNode.gain.cancelScheduledValues(now);
                         menuGainNode.gain.setValueAtTime(menuGainNode.gain.value, now);
-                        menuGainNode.gain.linearRampToValueAtTime(typeof menuVolume !== 'undefined' ? (typeof isMenuMuted !== 'undefined' && isMenuMuted ? 0 : menuVolume) : 0.5, now + 0.5);
+                        menuGainNode.gain.linearRampToValueAtTime(getMenuTargetVolume(), now + 0.5);
                         const isIntroVisible = typeof window.isIntroActive === 'function' ? window.isIntroActive() : !window.introCompleted;
                         if (!isIntroVisible && typeof menuAudio !== 'undefined' && menuAudio) {
                             const playPromise = menuAudio.play();
@@ -1738,7 +1738,7 @@ async function initThree() {
                             }
                         }
                     } else if (typeof menuAudio !== 'undefined' && menuAudio && (typeof currentPreviewIndex === 'undefined' || currentPreviewIndex === -1)) {
-                        menuAudio.volume = typeof menuVolume !== 'undefined' ? (typeof isMenuMuted !== 'undefined' && isMenuMuted ? 0 : menuVolume) : 0.5;
+                        menuAudio.volume = getMenuTargetVolume();
                         const isIntroVisible = typeof window.isIntroActive === 'function' ? window.isIntroActive() : !window.introCompleted;
                         if (!isIntroVisible) {
                             const playPromise = menuAudio.play();
@@ -1753,7 +1753,7 @@ async function initThree() {
                         const now = audioCtx.currentTime;
                         menuGainNode.gain.cancelScheduledValues(now);
                         menuGainNode.gain.setValueAtTime(menuGainNode.gain.value, now);
-                        menuGainNode.gain.linearRampToValueAtTime(typeof menuVolume !== 'undefined' ? (typeof isMenuMuted !== 'undefined' && isMenuMuted ? 0 : menuVolume) : 0.5, now + 0.5);
+                        menuGainNode.gain.linearRampToValueAtTime(getMenuTargetVolume(), now + 0.5);
                         const isIntroVisible = typeof window.isIntroActive === 'function' ? window.isIntroActive() : !window.introCompleted;
                         if (!isIntroVisible && typeof menuAudio !== 'undefined' && menuAudio) {
                             const playPromise = menuAudio.play();
