@@ -3,6 +3,24 @@
 **Cyber Beat Hopper** (phiên bản hiện tại **v1.1.1**, phát triển trên nền tảng *MeoTN HOP ENGINE v3.7*) là một tựa game nhịp điệu (Rhythm Game) 3D mang phong cách Cyberpunk/Neon rực rỡ và cuốn hút. Game kết hợp hoàn hảo giữa lối chơi nảy gạch theo giai điệu dồn dập, kết nối **Online** (bảng xếp hạng, lưu tài khoản, đồng bộ đám mây), khả năng chơi ngoại tuyến toàn diện (PWA & Desktop Standalone) và hệ thống tùy biến sâu rộng.
 
 ---
+## 🚀 Phiên Bản v1.1.1 Có gì mới?
+
+- **Extension Last Chance (Cơ hội cuối cùng — Phase 1):**
+  - Thêm công tắc bật/tắt trong tab **Extensions** (`ASSISTS & CONTROLS`), tối đa **1 lần hồi sinh / 1 lượt chơi**.
+  - Tự động khóa khi bật **Relax Mode**, **Bot Assist**, **Force Autoplay** hoặc **Natural Autoplay**
+  - Đếm ngược **3s** (phát đủ 4 nhịp `3 → 2 → 1 → 0`), giữ âm nền chạy hết tự nhiên, hiện nút **Không cảm ơn** khi về `0`.
+  - Tích hợp quảng cáo `60s` (nút `✕` sau `5s`, nhận thưởng sau `10s`, cảnh báo tạm dừng nếu thoát sớm); giữ nền đen khi kéo rèm đóng.
+  - Toàn bộ 3 âm thanh Last Chance/Ad được điều chỉnh theo **SFX Volume**.
+- **Hồi sinh chuẩn nhịp & trải nghiệm chơi:**
+  - Lùi về **1 beat** trước khi rơi, giữ nguyên điểm số và đồng bộ chuẩn thời gian nhạc (`targetBeatTime` trừ `beatmapBeats[0]`), trả offset về `0` khi tiếp tục.
+  - Căn thẳng **8 block đầu** ngay sau khi hồi sinh.
+  - Dùng màn hình **Tap To Resume** gốc (ẩn nút Back & Quick Settings khi hồi sinh) và tự động mở/khóa lại **Pointer Lock Control (PC)**.
+- **Sửa lỗi & đồng bộ:**
+  - Sửa lỗi **Audio Disclaimer**, **Intro Logo** và **Intro Loading** đôi khi bị nhảy thẳng thay vì fade-in/out mượt khi bật UI Animation.
+  - Đồng bộ đầy đủ key dịch trên cả **20/20 ngôn ngữ** trong `language/*.json`.
+  - Cập nhật offline cache (`sw.js`) và phiên bản ứng dụng lên **v1.1.1**.
+
+---
 ## 🚀 Phiên Bản v1.1.0 Có gì mới?
 
 # 🚀 UPDATE LOG: ĐẠI TU GIAO DIỆN TECHNOLOGY STYLE (UI 2.0), KHỬ RĂNG CƯA HẬU KỲ, REMASTER ÂM THANH GAME OVER & TỐI ƯU HIỆU SUẤT HIGH-REFRESH-RATE (RELEASE v1.1.0)
