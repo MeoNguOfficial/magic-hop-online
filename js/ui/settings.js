@@ -38,6 +38,7 @@ const VALID_LOCAL_STORAGE_KEYS = new Set([
     'botAssistEnabled',
     'relaxModeEnabled',
     'invertControlsEnabled',
+    'lastChanceEnabled',
     'hiddenBlockEnabled',
     'settingsFontSize',
     'scrollbarMode',
@@ -238,6 +239,8 @@ let autoFullscreenEnabled = JSON.parse(localStorage.getItem('autoFullscreenEnabl
 let botAssistEnabled = JSON.parse(localStorage.getItem('botAssistEnabled')) === true;
 let relaxModeEnabled = JSON.parse(localStorage.getItem('relaxModeEnabled')) === true;
 let invertControlsEnabled = JSON.parse(localStorage.getItem('invertControlsEnabled')) === true;
+let lastChanceEnabled = localStorage.getItem('lastChanceEnabled') !== 'false';
+window.lastChanceEnabled = lastChanceEnabled;
 let hiddenBlockEnabled = JSON.parse(localStorage.getItem('hiddenBlockEnabled')) === true;
 let settingsFontSize = localStorage.getItem('settingsFontSize') || 'medium';
 let scrollbarMode = (localStorage.getItem('scrollbarMode') === 'hidden') ? 'hidden' : 'auto';
@@ -1102,8 +1105,21 @@ function updateMutuallyExclusiveExtensions() {
     const adminAutoplayContainer = document.getElementById('admin-autoplay-container');
     const adminNaturalContainer = document.getElementById('admin-natural-autoplay-container');
     const invertControlsContainer = document.getElementById('invert-controls-container');
+    const lastChanceContainer = document.getElementById('last-chance-container');
 
     const isAuto = typeof isAutoplay !== 'undefined' && isAutoplay;
+    const isNatAuto = typeof isNaturalAutoplay !== 'undefined' && isNaturalAutoplay;
+    const isAdminUser = typeof window.isUserAdmin === 'function' && window.isUserAdmin() === true;
+
+    if (lastChanceContainer) {
+        if (!isAdminUser && (relaxModeEnabled || botAssistEnabled || isAuto || isNatAuto)) {
+            lastChanceContainer.style.opacity = '0.4';
+            lastChanceContainer.style.pointerEvents = 'none';
+        } else {
+            lastChanceContainer.style.opacity = '1';
+            lastChanceContainer.style.pointerEvents = 'auto';
+        }
+    }
 
     if (relaxModeEnabled || isAuto) {
         if (botAssistContainer) {
@@ -1195,6 +1211,19 @@ function syncExtensionHighlights() {
         } else {
             cInvert.classList.remove('item-active-invert');
             cInvert.classList.add('item-inactive');
+        }
+    }
+
+    const tLastChance = document.getElementById('toggle-last-chance');
+    const cLastChance = document.getElementById('last-chance-container');
+    if (cLastChance && tLastChance) {
+        cLastChance.classList.add('extension-item');
+        if (tLastChance.checked) {
+            cLastChance.classList.add('item-active-relax');
+            cLastChance.classList.remove('item-inactive');
+        } else {
+            cLastChance.classList.remove('item-active-relax');
+            cLastChance.classList.add('item-inactive');
         }
     }
 }
@@ -2155,6 +2184,17 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleInvertControls.addEventListener('change', (e) => {
             invertControlsEnabled = e.target.checked;
             localStorage.setItem('invertControlsEnabled', invertControlsEnabled);
+            updateMutuallyExclusiveExtensions();
+        });
+    }
+
+    const toggleLastChance = document.getElementById('toggle-last-chance');
+    if (toggleLastChance) {
+        toggleLastChance.checked = lastChanceEnabled;
+        toggleLastChance.addEventListener('change', (e) => {
+            lastChanceEnabled = e.target.checked;
+            window.lastChanceEnabled = lastChanceEnabled;
+            localStorage.setItem('lastChanceEnabled', lastChanceEnabled);
             updateMutuallyExclusiveExtensions();
         });
     }

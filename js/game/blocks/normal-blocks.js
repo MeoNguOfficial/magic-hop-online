@@ -4,6 +4,9 @@
 
 // --- HELPERS HÌNH HỌC ---
 
+window.reviveStraightCount = (typeof window.reviveStraightCount === 'number') ? window.reviveStraightCount : 0;
+window.reviveStraightX = (typeof window.reviveStraightX === 'number') ? window.reviveStraightX : 0;
+
 // --- ĐỘ BO GÓC CỦA BLOCK (nhỏ hơn = góc vuông hơn; 0.8 cũ -> 0.45 mới) ---
 // Chỉ cần sửa 1 chỗ này, mọi block (thường / dash / fake / moving) đều ăn theo.
 window.TILE_CORNER_RADIUS = (typeof window.TILE_CORNER_RADIUS === 'number') ? window.TILE_CORNER_RADIUS : 0.45;
@@ -1232,6 +1235,14 @@ function spawnTile(isFirst = false) {
         }
     }
 
+    // Last Chance Revive: ép 8 block đầu sau khi hồi sinh xếp thẳng hàng cùng tọa độ lastSafeTileX
+    const isReviveStraight = (typeof window.reviveStraightCount === 'number' && window.reviveStraightCount > 0);
+    if (isReviveStraight) {
+        const straightX = (typeof window.reviveStraightX === 'number') ? window.reviveStraightX : 0;
+        tileX = Math.max(-4.5, Math.min(4.5, straightX));
+        window.reviveStraightCount--;
+    }
+
     if (isDash && window.DashBlocksManager && !isFirst) {
         let deltaX = 0;
         const isEasy = (typeof window.EasyModeManager !== 'undefined' && window.EasyModeManager.isEnabled) || (window.chosenPlayMode === 'relax');
@@ -1239,7 +1250,7 @@ function spawnTile(isFirst = false) {
         const isAsian = (typeof window.AsianModeManager !== 'undefined' && window.AsianModeManager.isEnabled);
         const isNormal = (window.chosenPlayMode === 'normal' || window.chosenPlayMode === 'endless') && !isEasy;
 
-        if (!isEasy && (isNormal || isHard || isAsian) && !isInForceStraightGroup) {
+        if (!isEasy && (isNormal || isHard || isAsian) && !isInForceStraightGroup && !isReviveStraight) {
             const diagonalChance = isAsian ? 0.75 : (isHard ? 0.65 : 0.50);
             if (Math.random() < diagonalChance) {
                 const maxSlant = isAsian ? 3.5 : (isHard ? 3.0 : 2.5);

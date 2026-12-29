@@ -3789,6 +3789,7 @@ function animate(rafTime) {
 
                             currentTileIndex++;
                             totalTilesJumped++;
+                            recordLastSafeSnapshot(tiles[currentTileIndex]);
 
                             const landedTileVal = tiles[currentTileIndex];
                             if (isFinalStarLanding(landedTileVal)) {
@@ -3829,7 +3830,7 @@ function animate(rafTime) {
                         if (window.chosenPlayMode === 'normal' && currentTileIndex === tiles.length - 1) {
                             startVictoryTransition();
                         } else {
-                            gameOver();
+                            triggerGameOverWithLastChance();
                         }
                         return;
                     }
@@ -4020,7 +4021,7 @@ function animate(rafTime) {
                         returnToMenu();
                     } else {
                         isFailTransition = false;
-                        gameOver();
+                        triggerGameOverWithLastChance();
                     }
                     return;
                 }
@@ -5058,6 +5059,189 @@ function renderGameOverMiniMusicCard({ isVictory = false, isAsian = false, isRag
     return gameOverMiniCard;
 }
 
+// --- LAST CHANCE SNAPSHOT & REVIVE (PHASE 1) ---
+const _lastSafeSnapshot = {
+    lastSafeTileX: 0,
+    lastSafeBeatIndex: 0,
+    audioCurrentTime: 0,
+    tileIndex: 0,
+    tileZ: 0
+};
+
+function recordLastSafeSnapshot(tile) {
+    if (!tile) return;
+    _lastSafeSnapshot.lastSafeTileX = (tile.position && typeof tile.position.x === 'number') ? tile.position.x : 0;
+    _lastSafeSnapshot.tileZ = (tile.position && typeof tile.position.z === 'number') ? tile.position.z : 0;
+    _lastSafeSnapshot.tileIndex = currentTileIndex;
+    _lastSafeSnapshot.lastSafeBeatIndex = (tile.userData && typeof tile.userData.beatIndex === 'number')
+        ? tile.userData.beatIndex
+        : currentBeatIndex;
+    _lastSafeSnapshot.audioCurrentTime = (typeof audio !== 'undefined' && audio && !isNaN(audio.currentTime))
+        ? audio.currentTime
+        : 0;
+}
+
+function performLastChanceRevive(snapshot) {
+    const snap = snapshot || _lastSafeSnapshot;
+    // Lùi về 1 beat trước vị trí an toàn gần nhất
+    const rawIdx = (typeof snap.tileIndex === 'number') ? snap.tileIndex : currentTileIndex;
+    const safeIdx = Math.max(0, Math.min(tiles.length - 1, rawIdx - 1));
+    const safeTile = tiles[safeIdx];
+    const safeX = (safeTile && safeTile.position && typeof safeTile.position.x === 'number')
+        ? safeTile.position.x
+        : ((typeof snap.lastSafeTileX === 'number') ? snap.lastSafeTileX : 0);
+    const safeZ = (safeTile && safeTile.position && typeof safeTile.position.z === 'number')
+        ? safeTile.position.z
+        : ((typeof snap.tileZ === 'number') ? snap.tileZ : 0);
+    const floorY = (typeof minFloor !== 'undefined') ? minFloor : 0.95;
+
+    // Ép đủ 8 block đầu sau vị trí hồi sinh xếp thẳng hàng tại safeX:
+    // - Căn thẳng ngay các block đã spawn sẵn trong tiles[safeIdx + 1 .. safeIdx + 8]
+    // - Phần còn thiếu (nếu chưa đủ 8 block phía trước) giao cho normal-blocks.js qua window.reviveStraightCount
+    const STRAIGHT_COUNT = 8;
+    let alignedExisting = 0;
+    for (let i = 1; i <= STRAIGHT_COUNT; i++) {
+        const nextTile = tiles[safeIdx + i];
+        if (!nextTile) break;
+        nextTile.position.x = safeX;
+        if (nextTile.userData) {
+            nextTile.userData.isMoving = false;
+            nextTile.userData.baseX = safeX;
+            nextTile.userData.originX = safeX;
+            if (nextTile.userData.isDashTile) {
+                nextTile.userData.startX = safeX;
+                nextTile.userData.exitX = safeX;
+                nextTile.userData.deltaX = 0;
+                nextTile.userData.angleZ = 0;
+                nextTile.rotation.z = 0;
+            }
+            if (nextTile.userData.isDelayedAppearance) {
+                nextTile.userData.isDelayedAppearance = false;
+                nextTile.visible = true;
+            }
+        }
+        if (nextTile.matrixAutoUpdate === false && typeof nextTile.updateMatrix === 'function') {
+            nextTile.updateMatrix();
+        }
+        alignedExisting++;
+    }
+    window.reviveStraightX = safeX;
+    window.reviveStraightCount = Math.max(0, STRAIGHT_COUNT - alignedExisting);
+
+    // Tính đúng mốc thời gian của bài nhạc tại safeTile:
+    // Vì tile[0] của round luôn ở Z = 0 tại t_audio = 0 (kể cả khi beatmapBeats[0] > 0),
+    // nên thời gian nhạc thực tế tại safeTile = safeTileTime - firstBeatTime
+    const firstBeatItem = (typeof beatmapBeats !== 'undefined' && Array.isArray(beatmapBeats) && beatmapBeats.length > 0)
+        ? beatmapBeats[0]
+        : 0;
+    const firstBeatTime = Array.isArray(firstBeatItem) ? (firstBeatItem[0] || 0) : (typeof firstBeatItem === 'number' ? firstBeatItem : 0);
+
+    let rawTileBeatTime = 0;
+    if (safeTile && safeTile.userData) {
+        if (safeTile.userData.isDashTile && typeof safeTile.userData.dashEndTime === 'number') {
+            rawTileBeatTime = safeTile.userData.dashEndTime;
+        } else if (typeof safeTile.userData.time === 'number') {
+            rawTileBeatTime = safeTile.userData.time;
+        }
+    } else if (typeof snap.audioCurrentTime === 'number' && !isNaN(snap.audioCurrentTime)) {
+        rawTileBeatTime = firstBeatTime + snap.audioCurrentTime;
+    }
+
+    let targetBeatTime = Math.max(0, rawTileBeatTime - firstBeatTime);
+    if (typeof audio !== 'undefined' && audio && typeof audio.duration === 'number' && audio.duration > 0 && isFinite(audio.duration)) {
+        targetBeatTime = Math.max(0, Math.min(audio.duration - 0.05, targetBeatTime));
+    }
+
+    // Gán start offset tạm thời cho lần hồi sinh (sẽ trả về 0 ngay khi nhấn Tap to Play tiếp tục)
+    window._reviveStartOffset = targetBeatTime;
+
+    // Reset trạng thái rơi/thua (KHÔNG reset score và KHÔNG đụng currentBeatIndex của bộ spawn cuối hàng),
+    // tua bóng & camera về gạch lùi 1 beat
+    isFalling = false;
+    isFailTransition = false;
+    isInEndingTransition = false;
+    failTimeElapsed = 0;
+    isPlaying = false;
+    window.isPlaying = false;
+    isPaused = true;
+    window.isPaused = true;
+    _smoothedAudioDrift = 0;
+
+    resetFailAudioEffect({ restorePitchFlag: true, restoreVolume: true });
+
+    currentTileIndex = safeIdx;
+
+    if (typeof ball !== 'undefined' && ball) {
+        ball.position.set(safeX, floorY, safeZ);
+        ball.scale.set(1, 1, 1);
+    }
+    ballTargetX = safeX;
+    jumpStartRawX = safeX;
+    jumpStartRawY = floorY;
+    jumpStartRawZ = safeZ;
+    jumpElapsedTime = 0;
+    fallVelocityX = 0;
+    fallVelocityY = 0;
+    fallVelocityZ = 0;
+    accumulatedSongTime = targetBeatTime;
+
+    if (typeof calculateNextParabola === 'function') {
+        calculateNextParabola(currentTileIndex);
+    }
+
+    if (typeof camera !== 'undefined' && camera) {
+        const camOffsetZ = (typeof cameraOffsetZ === 'number') ? cameraOffsetZ : 10;
+        camera.position.z = safeZ + camOffsetZ;
+        camera.position.x = safeX * 0.25;
+    }
+
+    if (typeof audio !== 'undefined' && audio) {
+        try {
+            audio.pause();
+            audio.currentTime = targetBeatTime;
+            audio.playbackRate = gameSpeed || 1.0;
+        } catch (e) { }
+    }
+
+    // Hiện màn hình Tap To Play/Resume chuẩn của game (chỉ chạy tiếp khi người chơi nhấn)
+    if (typeof showTapToOverlay === 'function') {
+        showTapToOverlay('resume');
+    } else {
+        resumeGame();
+    }
+}
+
+function triggerGameOverWithLastChance() {
+    if (window.LastChanceExtension && typeof window.LastChanceExtension.tryActivate === 'function') {
+        const snapshotCopy = {
+            lastSafeTileX: _lastSafeSnapshot.lastSafeTileX,
+            lastSafeBeatIndex: _lastSafeSnapshot.lastSafeBeatIndex,
+            audioCurrentTime: _lastSafeSnapshot.audioCurrentTime,
+            tileIndex: _lastSafeSnapshot.tileIndex,
+            tileZ: _lastSafeSnapshot.tileZ
+        };
+        const intercepted = window.LastChanceExtension.tryActivate(snapshotCopy, {
+            onRevive: (snap) => performLastChanceRevive(snap),
+            onGameOver: () => gameOver()
+        });
+        if (intercepted) {
+            // Mở khóa con trỏ chuột để người chơi thấy và bấm được nút Last Chance
+            if (typeof releaseGameplayPointerLock === 'function') {
+                releaseGameplayPointerLock();
+            }
+            isPlaying = false;
+            window.isPlaying = false;
+            isPaused = true;
+            window.isPaused = true;
+            if (typeof audio !== 'undefined' && audio) {
+                try { audio.pause(); } catch (e) { }
+            }
+            return;
+        }
+    }
+    gameOver();
+}
+
 // --- GAME OVER ---
 async function gameOver() {
     releaseGameplayPointerLock();
@@ -5496,6 +5680,16 @@ function resetGameScene() {
     currentTileScale = 1.0;
     currentTileIndex = 0;
     totalTilesJumped = 0;
+    _lastSafeSnapshot.lastSafeTileX = 0;
+    _lastSafeSnapshot.lastSafeBeatIndex = 0;
+    _lastSafeSnapshot.audioCurrentTime = 0;
+    _lastSafeSnapshot.tileIndex = 0;
+    _lastSafeSnapshot.tileZ = 0;
+    window.reviveStraightCount = 0;
+    window._reviveStartOffset = 0;
+    if (window.LastChanceExtension && typeof window.LastChanceExtension.resetRun === 'function') {
+        window.LastChanceExtension.resetRun();
+    }
     lastTileZ = 0;
     accumulatedSongTime = 0;
     ballTargetX = 0;
@@ -5683,6 +5877,33 @@ function waitIntroFrames(count = 1) {
 }
 
 // --- INTRO & GAME FLOW ---
+// Đảm bảo browser commit trạng thái opacity: 0 sau khi bỏ .hidden trước khi chuyển sang opacity: 1 (tránh bị snap thẳng)
+function fadeInIntroElement(el) {
+    if (!el) return;
+    const isAnimOn = (typeof window.UIAnimator !== 'undefined' && typeof window.UIAnimator.isEnabled === 'function')
+        ? window.UIAnimator.isEnabled()
+        : (typeof uiAnimationsEnabled === 'undefined' || !!uiAnimationsEnabled);
+
+    el.classList.remove('opacity-100');
+    el.classList.add('opacity-0');
+    el.classList.remove('hidden');
+
+    if (!isAnimOn) {
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        return;
+    }
+
+    // Ép reflow để trình duyệt ghi nhận opacity: 0 ở frame hiện tại rồi mới fade-in ở frame kế tiếp
+    void el.offsetWidth;
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            el.classList.remove('opacity-0');
+            el.classList.add('opacity-100');
+        });
+    });
+}
+
 // Helper to show a fading splash slide (auto-fades out after duration)
 function showIntroSlide(slideId, duration = 2000) {
     return new Promise(resolve => {
@@ -5706,11 +5927,7 @@ function showIntroSlide(slideId, duration = 2000) {
             }
         }
 
-        slide.classList.remove('hidden');
-        requestAnimationFrame(() => {
-            slide.classList.remove('opacity-0');
-            slide.classList.add('opacity-100');
-        });
+        fadeInIntroElement(slide);
 
         setTimeout(() => {
             slide.classList.remove('opacity-100');
@@ -5718,7 +5935,7 @@ function showIntroSlide(slideId, duration = 2000) {
             setTimeout(() => {
                 slide.classList.add('hidden');
                 resolve();
-            }, 300);
+            }, 700);
         }, duration);
     });
 }
@@ -5734,11 +5951,7 @@ function showIntroDisclaimer(slideId) {
             resolve();
             return;
         }
-        slide.classList.remove('hidden');
-        requestAnimationFrame(() => {
-            slide.classList.remove('opacity-0');
-            slide.classList.add('opacity-100');
-        });
+        fadeInIntroElement(slide);
 
         // Hide tap text initially
         const tapText = document.getElementById('disclaimer-tap-text');
@@ -5783,11 +5996,7 @@ async function handleIntro() {
     // 4. Show loading screen (Slide 4)
     const loadingSlide = document.getElementById('intro-slide-loading');
     if (loadingSlide) {
-        loadingSlide.classList.remove('hidden');
-        requestAnimationFrame(() => {
-            loadingSlide.classList.remove('opacity-0');
-            loadingSlide.classList.add('opacity-100');
-        });
+        fadeInIntroElement(loadingSlide);
     }
 
     // 5. Wait for background resource init (if not yet completed)
@@ -5856,7 +6065,6 @@ async function handleIntro() {
         if (progress >= 100) {
             progress = 100;
             clearInterval(simulateLoad);
-            introLoadingContainer.style.display = 'none';
             doStartGameTransition(); // Tự động vào luôn do đã click ở disclaimer
         }
 
@@ -6071,6 +6279,16 @@ function setupGameStates() {
     camVelX = 0; camVelY = 0; camVelZ = 0;
     currentTileIndex = 0;
     totalTilesJumped = 0;
+    _lastSafeSnapshot.lastSafeTileX = 0;
+    _lastSafeSnapshot.lastSafeBeatIndex = 0;
+    _lastSafeSnapshot.audioCurrentTime = 0;
+    _lastSafeSnapshot.tileIndex = 0;
+    _lastSafeSnapshot.tileZ = 0;
+    window.reviveStraightCount = 0;
+    window._reviveStartOffset = 0;
+    if (window.LastChanceExtension && typeof window.LastChanceExtension.resetRun === 'function') {
+        window.LastChanceExtension.resetRun();
+    }
     comboCount = 0;
 
     if (audio) {
@@ -6778,9 +6996,24 @@ function showTapToOverlay(type = 'start') {
         setCb('qs-shockwaves', typeof shockwavesEnabled !== 'undefined' ? shockwavesEnabled : true);
 
         quickSettingsPanel.classList.add('translate-y-full');
-        if (quickSettingsBtn) {
-            quickSettingsBtn.style.opacity = '1';
-            quickSettingsBtn.style.pointerEvents = 'auto';
+        if (type !== 'start') {
+            if (quickSettingsBtn) {
+                quickSettingsBtn.style.display = 'none';
+                quickSettingsBtn.style.opacity = '0';
+                quickSettingsBtn.style.pointerEvents = 'none';
+            }
+            if (quickSettingsPanel) {
+                quickSettingsPanel.style.display = 'none';
+            }
+        } else {
+            if (quickSettingsBtn) {
+                quickSettingsBtn.style.display = '';
+                quickSettingsBtn.style.opacity = '1';
+                quickSettingsBtn.style.pointerEvents = 'auto';
+            }
+            if (quickSettingsPanel) {
+                quickSettingsPanel.style.display = '';
+            }
         }
     }
 
@@ -6823,6 +7056,20 @@ function pauseGame() {
 }
 
 function resumeGame() {
+    // Nếu đang resume từ Last Chance: áp start offset đúng mốc beat trước khi rơi, rồi trả offset về 0 ngay
+    if (typeof window._reviveStartOffset === 'number' && window._reviveStartOffset >= 0 && window._reviveStartOffset !== 0) {
+        const offset = window._reviveStartOffset;
+        window._reviveStartOffset = 0;
+        accumulatedSongTime = offset;
+        _smoothedAudioDrift = 0;
+        if (audio) {
+            try {
+                audio.currentTime = offset;
+                audio.playbackRate = Math.min(3.0, gameSpeed || 1.0);
+            } catch (e) { }
+        }
+    }
+
     isPlaying = true;
     isPaused = false;
     window.isPlaying = true;

@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "versionCode": 1794713824,
+  "version": "1.1.1",
+  "versionCode": 1794713825,
   "releaseDate": "2026-11-15",
   "changelog": {
     "vi": "Phiên bản v1.1.0: Đại tu toàn bộ giao diện theo phong cách Cyber Technology (UI 2.0) kèm hệ thống hoạt ảnh chuyển tab (ui-animations.js); bổ sung bộ khử răng cưa hậu kỳ (AntiAliasingManager); sửa lỗi nhận diện tần số quét màn hình cho 120Hz–240Hz+; tối ưu các điểm nghẽn hiệu suất hot-path (Shared Fake Materials, Prewarm toàn dải Dash 0.25 & Label Sprite, tránh resize RenderTarget đột ngột ở Adaptive Performance); cho phép đường gạch Pre-start chạy xếp liên tục trước khi Tap to Play; remaster hiệu ứng Game Over tape-stop khi bật Preserve Pitch; sửa icon tìm kiếm Settings và tinh gọn Quick Settings.",

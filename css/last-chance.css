@@ -1,0 +1,354 @@
+/* ============================================================
+   last-chance.css — Giao diện Overlay Last Chance (Dark-Mode Neon)
+   ============================================================ */
+
+#last-chance-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99995;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: radial-gradient(circle at 50% 45%, rgba(8, 22, 42, 0.86) 0%, rgba(2, 6, 15, 0.94) 100%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: 'Orbitron', system-ui, -apple-system, sans-serif;
+    color: #e6fbff;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#last-chance-overlay.lc-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.lc-card {
+    position: relative;
+    width: 100%;
+    max-width: 390px;
+    padding: 28px 24px 24px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(6, 18, 36, 0.96) 0%, rgba(3, 10, 22, 0.98) 100%);
+    border: 1.5px solid rgba(34, 211, 238, 0.65);
+    box-shadow:
+        0 0 36px rgba(6, 182, 212, 0.35),
+        0 0 80px rgba(236, 72, 153, 0.14),
+        inset 0 0 22px rgba(6, 182, 212, 0.12);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+}
+
+.lc-badge {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #f472b6;
+    text-shadow: 0 0 10px rgba(244, 114, 182, 0.7);
+}
+
+.lc-title {
+    margin: 0;
+    font-size: clamp(22px, 5.5vw, 28px);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #22d3ee;
+    text-shadow: 0 0 18px rgba(34, 211, 238, 0.85);
+}
+
+.lc-countdown-ring {
+    position: relative;
+    width: 112px;
+    height: 112px;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid rgba(34, 211, 238, 0.35);
+    box-shadow:
+        0 0 26px rgba(34, 211, 238, 0.32),
+        inset 0 0 20px rgba(34, 211, 238, 0.18);
+    background: radial-gradient(circle, rgba(34, 211, 238, 0.12) 0%, transparent 72%);
+}
+
+.lc-countdown-ring::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 9999px;
+    border: 2px dashed rgba(244, 114, 182, 0.45);
+    animation: lc-spin 6s linear infinite;
+}
+
+@keyframes lc-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.lc-countdown-num {
+    font-size: 52px;
+    font-weight: 900;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 0 0 22px rgba(34, 211, 238, 0.95);
+    animation: lc-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes lc-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.55;
+    }
+}
+
+.lc-subtitle {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #94a3b8;
+    font-family: system-ui, -apple-system, sans-serif;
+}
+
+.lc-btn-ad {
+    width: 100%;
+    appearance: none;
+    border: 0;
+    border-radius: 12px;
+    padding: 14px 18px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-family: 'Orbitron', system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #03111f;
+    background: linear-gradient(90deg, #22d3ee 0%, #38bdf8 50%, #f472b6 100%);
+    box-shadow: 0 0 24px rgba(34, 211, 238, 0.45);
+    transition: transform 120ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.lc-btn-ad:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 32px rgba(34, 211, 238, 0.65);
+}
+
+.lc-btn-ad:active {
+    transform: scale(0.98);
+}
+
+.lc-btn-ad:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.lc-btn-ad svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.lc-btn-skip {
+    width: 100%;
+    appearance: none;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 12px;
+    padding: 11px 16px;
+    cursor: pointer;
+    font-family: 'Orbitron', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #cbd5e1;
+    background: rgba(15, 23, 42, 0.72);
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.lc-btn-skip:hover {
+    color: #ffffff;
+    border-color: rgba(244, 114, 182, 0.65);
+    background: rgba(30, 41, 59, 0.9);
+}
+
+.lc-btn-skip:active {
+    transform: scale(0.98);
+}
+
+.lc-hidden {
+    display: none !important;
+}
+
+/* --- AD STAGE (60s, X sau 5s, thưởng sau 10s, cảnh báo khi thoát sớm) --- */
+.lc-ad-wrap {
+    position: absolute;
+    inset: 0;
+    background: #02060f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-family: 'Orbitron', system-ui, -apple-system, sans-serif;
+}
+
+.lc-ad-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    user-select: none;
+    pointer-events: none;
+}
+
+.lc-ad-hud {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    left: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.lc-ad-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 9999px;
+    background: rgba(2, 6, 15, 0.82);
+    border: 1px solid rgba(34, 211, 238, 0.45);
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    backdrop-filter: blur(6px);
+}
+
+.lc-ad-pill.lc-reward-ready {
+    border-color: rgba(52, 211, 153, 0.75);
+    color: #6ee7b7;
+}
+
+.lc-ad-close {
+    pointer-events: auto;
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    background: rgba(2, 6, 15, 0.85);
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 120ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.lc-ad-close:hover {
+    border-color: #f472b6;
+    background: rgba(30, 41, 59, 0.95);
+    transform: scale(1.06);
+}
+
+.lc-ad-warn {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: rgba(2, 6, 15, 0.86);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.lc-ad-warn-card {
+    width: 100%;
+    max-width: 360px;
+    padding: 24px 20px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(2, 6, 15, 0.99) 100%);
+    border: 1.5px solid rgba(251, 191, 36, 0.7);
+    box-shadow: 0 0 32px rgba(245, 158, 11, 0.28);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    color: #f8fafc;
+}
+
+.lc-ad-warn-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 900;
+    color: #fbbf24;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.lc-ad-warn-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #cbd5e1;
+    font-family: system-ui, -apple-system, sans-serif;
+}
+
+.lc-ad-warn-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.lc-ready-mode .lc-card {
+    max-width: 280px;
+    border-color: rgba(52, 211, 153, 0.75);
+    box-shadow:
+        0 0 36px rgba(16, 185, 129, 0.4),
+        inset 0 0 20px rgba(52, 211, 153, 0.15);
+}
+
+.lc-ready-mode .lc-title {
+    color: #34d399;
+    text-shadow: 0 0 18px rgba(52, 211, 153, 0.85);
+}
+
+.lc-ready-mode .lc-countdown-ring {
+    border-color: rgba(52, 211, 153, 0.55);
+    box-shadow:
+        0 0 28px rgba(16, 185, 129, 0.4),
+        inset 0 0 18px rgba(52, 211, 153, 0.2);
+}
+
+.lc-ready-mode .lc-countdown-ring::after {
+    border-color: rgba(52, 211, 153, 0.55);
+}
+
+.lc-ready-mode .lc-countdown-num {
+    font-size: 38px;
+    text-shadow: 0 0 20px rgba(52, 211, 153, 0.95);
+}

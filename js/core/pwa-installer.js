@@ -2,10 +2,10 @@
 //  pwa-installer.js — Quản lý Cài đặt Ứng dụng & Kiểm tra Cập nhật (PWA / PC / APK)
 // ============================================================
 
-window.APP_VERSION = (typeof window !== 'undefined' && window.SCRIPT_BUILD_VERSION) ? window.SCRIPT_BUILD_VERSION : '1.1.0';
+window.APP_VERSION = (typeof window !== 'undefined' && window.SCRIPT_BUILD_VERSION) ? window.SCRIPT_BUILD_VERSION : '1.1.1';
 
 function getCurrentAppVersion() {
-    return (typeof window !== 'undefined' && (window.SCRIPT_BUILD_VERSION || window.APP_VERSION)) || '1.1.0';
+    return (typeof window !== 'undefined' && (window.SCRIPT_BUILD_VERSION || window.APP_VERSION)) || '1.1.1';
 }
 window.getCurrentAppVersion = getCurrentAppVersion;
 
@@ -181,7 +181,7 @@ function updateHeroPlatformCard() {
             titleKey: 'download_opt_apk_title',
             titleFallback: 'Android (APK)',
             descKey: 'download_opt_apk_desc',
-            descFallback: 'Bản độc lập, cảm ứng siêu nhạy. · v1.1.0 · < 16 MB',
+            descFallback: 'Bản độc lập, cảm ứng siêu nhạy. · v1.1.1 · < 16 MB',
             href: window._cachedApkDownloadUrl || defaultReleaseUrl,
             hideRow: rowAPK
         },
@@ -190,7 +190,7 @@ function updateHeroPlatformCard() {
             titleKey: 'download_opt_pc_title',
             titleFallback: 'PC Windows (.exe)',
             descKey: 'download_opt_pc_desc',
-            descFallback: 'Bản độc lập, tối ưu đồ họa, hỗ trợ 144Hz+. · v1.1.0 · < 4 MB',
+            descFallback: 'Bản độc lập, tối ưu đồ họa, hỗ trợ 144Hz+. · v1.1.1 · < 4 MB',
             href: window._cachedPcDownloadUrl || defaultReleaseUrl,
             hideRow: rowPC
         },

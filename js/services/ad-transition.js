@@ -281,9 +281,9 @@
                 result = { completed: false, error: e };
             }
 
-            // 4. Kéo rèm lại che quảng cáo
-            await closeCurtains();
+            // 4. Quảng cáo biến mất (giữ nền đen stage), kéo rèm lại xong mới ẩn nền đen
             stage.replaceChildren();
+            await closeCurtains();
             stage.style.display = 'none';
 
             // 5. Cảm ơn -> thưởng / lỗi

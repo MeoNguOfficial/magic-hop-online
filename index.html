@@ -266,6 +266,7 @@
     <!-- AnimeJS for UI animations (Local Vendor) -->
     <script src="js/libs/anime.min.js?v=1.1.0-1"></script>
     <link rel="stylesheet" href="css/style.css?v=1.1.0-17">
+    <link rel="stylesheet" href="css/last-chance.css?v=1.2.0-1">
 
     <style>
         /* Custom styles for extreme neon glow and layout corrections */
@@ -4587,6 +4588,27 @@
                                             </div>
                                         </div>
                                     </label>
+
+                                    <!-- Last Chance (Revive) -->
+                                    <label for="toggle-last-chance" id="last-chance-container"
+                                        class="extension-item flex items-center justify-between p-3 rounded-lg cursor-pointer select-none">
+                                        <div class="pr-3">
+                                            <div class="flex items-center gap-1.5 mb-0.5">
+                                                <span class="text-cyan-400 text-sm">💫</span>
+                                                <h4 class="font-bold text-white text-sm"
+                                                    data-i18n="last_chance_title">Last Chance (Cơ hội cuối cùng)</h4>
+                                            </div>
+                                            <p class="text-xs text-gray-400" data-i18n="last_chance_desc">Hồi sinh tối
+                                                đa 1 lần/lượt khi rơi bằng cách xem quảng cáo (xếp thẳng 8 block đầu).
+                                                Tắt khi dùng Relax/Bot/Autoplay.</p>
+                                        </div>
+                                        <div class="relative inline-flex items-center cursor-pointer shrink-0">
+                                            <input type="checkbox" id="toggle-last-chance" class="sr-only peer" checked>
+                                            <div
+                                                class="w-11 h-6 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-gray-300 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500 peer-checked:after:bg-white shadow-[0_0_10px_rgba(34,211,238,0.3)]">
+                                            </div>
+                                        </div>
+                                    </label>
                                 </div>
                             </div>
 
@@ -4596,6 +4618,7 @@
                                         var isRelax = (localStorage.getItem('relaxModeEnabled') === 'true');
                                         var isBot = (localStorage.getItem('botAssistEnabled') === 'true');
                                         var isInvert = (localStorage.getItem('invertControlsEnabled') === 'true');
+                                        var isLastChance = (localStorage.getItem('lastChanceEnabled') !== 'false');
 
                                         var r = document.getElementById('toggle-relax-mode');
                                         var cr = document.getElementById('relax-mode-container');
@@ -4620,6 +4643,14 @@
                                             cinv.classList.add('extension-item');
                                             if (isInvert) cinv.classList.add('item-active-invert');
                                         }
+
+                                        var lc = document.getElementById('toggle-last-chance');
+                                        var clc = document.getElementById('last-chance-container');
+                                        if (lc) lc.checked = isLastChance;
+                                        if (clc) {
+                                            clc.classList.add('extension-item');
+                                            if (isLastChance) clc.classList.add('item-active-relax');
+                                        }
                                     })();
                                 } catch (e) { }
                             </script>
@@ -4627,7 +4658,7 @@
                     </div>
                     <div id="secret-credit-btn"
                         class="shrink-0 text-center text-[10px] text-gray-500 mt-4 pt-4 border-t border-cyan-500/20 tracking-wide uppercase font-orbitron cursor-pointer select-none active:text-gray-400">
-                        MeoTN HOP ENGINE v3.7 (Build v1.1.0)
+                        MeoTN HOP ENGINE v3.7 (Build v1.1.1)
                         <div class="mt-1 text-gray-600"><span class="text-cyan-500/60">MeoTN Gaming</span> | <span
                                 class="text-pink-500/60">Powered by MeoTN Digital</span> | <a href="license.html"
                                 onclick="event.preventDefault(); event.stopPropagation(); window.openInGameViewer ? window.openInGameViewer('license.html', 'MIT LICENSE') : window.open('license.html');"
@@ -4898,7 +4929,7 @@
                 </h3>
                 <p id="hero-platform-desc" class="text-xs text-slate-400 font-sans mb-3 leading-relaxed"
                     data-i18n="download_opt_pc_desc">
-                    Bản độc lập, tối ưu đồ họa, hỗ trợ 144Hz+. · v1.1.0 · < 4 MB </p>
+                    Bản độc lập, tối ưu đồ họa, hỗ trợ 144Hz+. · v1.1.1 · < 4 MB </p>
                         <a id="hero-action-btn"
                             href="https://github.com/MeoNguOfficial/magic-hop-online/releases/latest" target="_blank"
                             class="w-full block py-2.5 sm:py-3 bg-cyan-400 hover:bg-cyan-300 active:scale-[0.98] text-slate-950 font-orbitron font-black text-xs sm:text-sm uppercase tracking-widest rounded-xl text-center shadow-[0_0_18px_rgba(6,182,212,0.35)] transition-all cursor-pointer whitespace-nowrap"
@@ -4956,7 +4987,7 @@
                             <div class="font-orbitron font-bold text-xs sm:text-sm text-slate-200"
                                 data-i18n="download_opt_apk_title">Android (APK)</div>
                             <div class="text-[11px] text-slate-400 font-sans truncate"
-                                data-i18n="download_opt_apk_desc">v1.1.0 · < 16 MB</div>
+                                data-i18n="download_opt_apk_desc">v1.1.1 · < 16 MB</div>
                             </div>
                         </div>
                         <a id="download-opt-apk"
@@ -4982,7 +5013,7 @@
                                 <div class="font-orbitron font-bold text-xs sm:text-sm text-slate-200"
                                     data-i18n="download_opt_pc_title">PC Windows (.exe)</div>
                                 <div class="text-[11px] text-slate-400 font-sans truncate"
-                                    data-i18n="download_opt_pc_desc">Bản độc lập, tối ưu đồ họa, hỗ trợ 144Hz+. · v1.1.0
+                                    data-i18n="download_opt_pc_desc">Bản độc lập, tối ưu đồ họa, hỗ trợ 144Hz+. · v1.1.1
                                     · < 4 MB</div>
                                 </div>
                             </div>
@@ -5406,11 +5437,12 @@
                     "js/ui/account.js",
                     "js/ui/tos-warning.js",
                     "js/services/ad-transition.js",
+                    "js/game/assist/last-chance.js",
                     // "js/ui/alert.js"
                 ];
 
-                const SCRIPT_BUILD_VERSION = window.SCRIPT_BUILD_VERSION = '1.1.0';
-                const ASSET_CACHE_TAG = window.ASSET_CACHE_TAG = '1.1.0-17';
+                const SCRIPT_BUILD_VERSION = window.SCRIPT_BUILD_VERSION = '1.1.1';
+                const ASSET_CACHE_TAG = window.ASSET_CACHE_TAG = '1.1.1-1';
                 function loadScript(src) {
                     return new Promise((resolve, reject) => {
                         const s = document.createElement('script');

@@ -4,8 +4,8 @@
 //  Chiến lược: Network-First (Ưu tiên mạng, dự phòng Cache)
 // ============================================================
 
-const STATIC_CACHE = 'magic-hop-static-v1.1.0';
-const DYNAMIC_CACHE = 'magic-hop-dynamic-v1.1.0';
+const STATIC_CACHE = 'magic-hop-static-v1.1.1';
+const DYNAMIC_CACHE = 'magic-hop-dynamic-v1.1.1';
 
 // Pre-load toàn bộ các file hệ thống cốt lõi & JS
 const CORE_ASSETS = [
@@ -23,6 +23,7 @@ const CORE_ASSETS = [
     './icons/favicon-16x16.png',
     './css/tailwind.min.css',
     './css/style.css',
+    './css/last-chance.css',
     './js/libs/anime.min.js',
     './js/libs/three.module.js',
     './js/libs/disable-devtool.min.js',
@@ -76,6 +77,9 @@ const CORE_ASSETS = [
     './js/engine/game.js',
     './js/game/assists/autoplay.js',
     './js/game/assists/bot-assist.js',
+    './js/game/assist/last-chance.js',
+    './js/services/ad-transition.js',
+    './resources/last-chance-ad.jpg',
     './js/audio/music-player.js',
     './js/ui/song-selector.js',
     './js/game/blocks/fake-blocks.js',
