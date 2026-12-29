@@ -16,7 +16,7 @@
     const AD_DURATION_SEC = 60;
     const AD_CLOSE_APPEAR_SEC = 5;
     const AD_REWARD_SEC = 10;
-    const AD_IMAGE_URL = 'resources/last-chance-ad.jpg';
+    const AD_IMAGE_URL = 'resources/last-chance-ad.png';
     const OVERLAY_ID = 'last-chance-overlay';
 
     function tr(key, fallback, vars) {

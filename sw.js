@@ -79,7 +79,7 @@ const CORE_ASSETS = [
     './js/game/assists/bot-assist.js',
     './js/game/assist/last-chance.js',
     './js/services/ad-transition.js',
-    './resources/last-chance-ad.jpg',
+    './resources/last-chance-ad.png',
     './js/audio/music-player.js',
     './js/ui/song-selector.js',
     './js/game/blocks/fake-blocks.js',
