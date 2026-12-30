@@ -926,6 +926,29 @@ function getTileFromPool(forceNew = false) {
 
 let lastTileWasDelayed = false;
 
+// --- TỈ LỆ BLOCK THƯỜNG NẰM GẦN THEO TRỤC X (chỉnh ở đây) ---
+window.NEAR_X_CHANCE = { normal: 0.5, hard: 0.3, asian: 0.1 };
+const NEAR_X_MAX = 2.25; // "Gần": lệch 0 -> 2.25 (tối đa nửa block)
+window.FAR_X_MIN = { normal: 4.0, hard: 4.5, asian: 5.0 }; // "Xa": lệch từ mức này -> 6.0, không vượt biên ±4.5
+const FAR_X_MAX = 6.0;
+
+// Bốc X cho block thường: gần với xác suất nearChance, còn lại chắc chắn xa
+function pickNormalSpawnX(prevX, maxDeltaX, nearChance, farMin) {
+    const isNear = Math.random() < nearChance;
+    const minDist = isNear ? 0 : farMin;
+    const maxDist = isNear ? Math.min(NEAR_X_MAX, maxDeltaX) : FAR_X_MAX;
+
+    // Chỉ chọn hướng còn đủ chỗ trong biên ±4.5
+    const dirs = [-1, 1].filter(d => 4.5 - d * prevX >= minDist);
+    const dir = dirs.length
+        ? dirs[Math.floor(Math.random() * dirs.length)]
+        : (prevX >= 0 ? -1 : 1);
+
+    const room = Math.min(maxDist, 4.5 - dir * prevX);
+    const dist = minDist + Math.random() * Math.max(0, room - minDist);
+    return Math.max(-4.5, Math.min(4.5, prevX + dir * dist));
+}
+
 // Trạng thái điều hướng cho chuỗi beat dồn dập (Lệch cố định & So-le) trong Hard Mode & Asian Mode
 let rapidBurstState = {
     lastDir: 0,
@@ -1204,31 +1227,37 @@ function spawnTile(isFirst = false) {
                 } else {
                     const isAsianMode = typeof window.AsianModeManager !== 'undefined' && window.AsianModeManager.isEnabled;
                     const willSpawnFake = !isInForceStraightGroup && typeof window.FakeBlocksManager !== 'undefined' && window.FakeBlocksManager.willSpawnFakeForNextTile(isFirst, timeDiff, isTooClose, nextTimeDiff, isInForceStraightGroup);
-                    // Asian Mode: Chỉ khoảng 0.25s - <0.30s mới giữ nguyên logic Asian slot cũ (slot >= 4.0: [-4.5, 0, 4.5])
-                    // Còn >= 0.30s dùng logic khoảng cách bình thường như Hard Mode!
+                    // Asian Mode không fake, nhịp 0.25s - <0.30s: luôn lệch xa (5-6)
                     const isNoFakeInAsianMode = isAsianMode && !willSpawnFake && !isInitial16Blocks && (timeDiff >= 0.25 && timeDiff < 0.30);
 
                     if (isNoFakeInAsianMode) {
-                        // Asian Mode (No Fake State): Ngoại trừ vùng thẳng hàng (maxDeltaX === 0),
-                        // các khối còn lại luôn luôn cách vị trí cũ ít nhất 1 block (khoảng cách slot >= 4.0)
-                        const slots = [-4.5, 0, 4.5];
-                        const minBlockDistance = 4.0;
-                        const candidates = [];
-                        for (let i = 0; i < 3; i++) {
-                            if (Math.abs(slots[i] - prevX) >= minBlockDistance) {
-                                candidates.push(slots[i]);
-                            }
-                        }
-
-                        if (candidates.length > 0) {
-                            tileX = candidates[Math.floor(Math.random() * candidates.length)];
-                        } else {
-                            tileX = (prevX >= 0) ? -4.5 : 4.5;
-                        }
+                        tileX = pickNormalSpawnX(prevX, maxDeltaX, 0, window.FAR_X_MIN.asian);
+                    } else if (!isEasyDiff && !isInitial16Blocks) {
+                        const chances = window.NEAR_X_CHANCE;
+                        const nearChance = isAsianMode ? chances.asian : (isHardMode ? chances.hard : chances.normal);
+                        const farMin = isAsianMode ? window.FAR_X_MIN.asian : (isHardMode ? window.FAR_X_MIN.hard : window.FAR_X_MIN.normal);
+                        tileX = pickNormalSpawnX(prevX, maxDeltaX, nearChance, farMin);
                     } else {
+                        // Easy / Relax / 16 block đầu: giữ logic cũ
                         const minX = Math.max(-4.5, prevX - maxDeltaX);
                         const maxX = Math.min(4.5, prevX + maxDeltaX);
-                        tileX = typeof window.MathUtils !== 'undefined' ? window.MathUtils.randomRange(minX, maxX) : minX + Math.random() * (maxX - minX);
+                        const minSeparationX = Math.min(blockW * 0.5, maxDeltaX);
+                        const leftEndX = Math.min(maxX, prevX - minSeparationX);
+                        const rightStartX = Math.max(minX, prevX + minSeparationX);
+                        const leftSpanX = Math.max(0, leftEndX - minX);
+                        const rightSpanX = Math.max(0, maxX - rightStartX);
+                        const validSpanX = leftSpanX + rightSpanX;
+
+                        if (validSpanX > 0) {
+                            const randomX = Math.random() * validSpanX;
+                            tileX = randomX < leftSpanX
+                                ? minX + randomX
+                                : rightStartX + randomX - leftSpanX;
+                        } else {
+                            const canMoveLeft = prevX - minX >= minSeparationX - 1e-9;
+                            const canMoveRight = maxX - prevX >= minSeparationX - 1e-9;
+                            tileX = canMoveLeft && (!canMoveRight || Math.random() < 0.5) ? minX : maxX;
+                        }
                     }
                 }
             }
@@ -1358,8 +1387,8 @@ function spawnTile(isFirst = false) {
     lastTileWasDelayed = isDelayedAppearance;
 
     if (isDelayedAppearance) {
-        tile.visible = false;
-        tile.position.z = tileZ;
+        tile.visible = true;
+        tile.position.z = tileZ - 40;
         tile.userData.targetZ = tileZ;
     } else if (isEntering) {
         if (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix') {
@@ -1565,6 +1594,12 @@ function spawnTile(isFirst = false) {
 
     if (typeof window.FakeBlocksManager !== 'undefined') {
         window.FakeBlocksManager.onTileSpawned(tile, isFirst, timeDiff, isTooClose, nextTimeDiff);
+        // FakeBlocksManager có thể dời position.x của block thật -> đồng bộ lại,
+        // nếu không block kế tiếp sẽ tính khoảng cách từ vị trí cũ (dễ spawn sát nhau)
+        if (!isDash) {
+            ud.startX = tile.position.x;
+            ud.exitX = tile.position.x;
+        }
     }
     return true;
 }

@@ -1,3 +1,8 @@
+// timeDiff từ mức này trở lên: block thật ở hàng fake lệch 2 block, dưới mức này lệch 1 block
+window.FAKE_TWO_BLOCK_TIME = 0.5;
+// Xác suất vẫn chỉ lệch 1 block dù timeDiff >= FAKE_TWO_BLOCK_TIME
+window.FAKE_ONE_BLOCK_CHANCE = { normal: 0.25, hard: 0.15, asian: 0.05 };
+
 // ============================================================
 // fake-blocks.js — Logic khối phake (Core Logic)
 // ============================================================
@@ -164,8 +169,35 @@ window.FakeBlocksManager = {
     _oneCfgScratch: [],
     _rowCountsScratch: {},
 
+    // Chọn slot cho block thật ở hàng fake: lệch 1 hoặc 2 block so với block thật trước đó
+    _pickRealSlot: function (prevX, timeDiff) {
+        const slots = this._trackSlots;
+        const dists = slots.map(s => Math.abs(s - prevX));
+        let target;
+        const chances = window.FAKE_ONE_BLOCK_CHANCE;
+        const isAsian = !!(window.AsianModeManager && window.AsianModeManager.isEnabled);
+        const isHard = !!(window.HardModeManager && window.HardModeManager.isEnabled);
+        const oneChance = isAsian ? chances.asian : (isHard ? chances.hard : chances.normal);
+        if (timeDiff >= window.FAKE_TWO_BLOCK_TIME && Math.random() >= oneChance) {
+            target = Math.max(...dists); // 2 block: slot xa nhất
+        } else {
+            const far = dists.filter(d => d >= 3.0); // 1 block: slot gần nhất mà lệch >= 3
+            target = far.length ? Math.min(...far) : Math.max(...dists);
+        }
+        const picks = slots.filter((s, i) => Math.abs(dists[i] - target) < 0.01);
+        return picks[Math.floor(Math.random() * picks.length)];
+    },
+
     createFakeTile: function (realTile, timeDiff, forceCount = null) {
         if (!realTile || (realTile.userData && (realTile.userData.isDashTile || realTile.userData.forceStraightGroupId > 0))) return;
+        // Dời block thật TRƯỚC khi xếp fake quanh nó (tiles[length - 1] chính là block hiện tại)
+        const prevTile = (typeof tiles !== 'undefined' && tiles.length > 1) ? tiles[tiles.length - 2] : null;
+        if (prevTile) {
+            const prevX = (prevTile.userData && prevTile.userData.exitX !== undefined) ? prevTile.userData.exitX : prevTile.position.x;
+            realTile.position.x = this._pickRealSlot(prevX, timeDiff);
+            if (this.usedSlotsOnCurrentZ.length) this.usedSlotsOnCurrentZ[this.usedSlotsOnCurrentZ.length - 1] = realTile.position.x;
+            if (this.prevRealXs && this.prevRealXs.length) this.prevRealXs[this.prevRealXs.length - 1] = realTile.position.x;
+        }
         const mainX = realTile.position.x;
         const realScale = realTile.userData.scale || 1.0;
 
@@ -193,132 +225,11 @@ window.FakeBlocksManager = {
         const slots = this._trackSlots;
 
         if (forceCount === 'SNAP_3_ONE_FAKE') {
-            let pick = slots[1]; // default middle
-
-            try {
-                const prevVal = (this.prevRealXs && this.prevRealXs.length) ? this.prevRealXs[this.prevRealXs.length - 1] : null;
-                const trailing = prevVal !== null ? this._countTrailingSame(prevVal) : 0;
-                const isHardMode = (typeof window.HardModeManager !== 'undefined' && window.HardModeManager.isEnabled);
-                const maxTrailing = isHardMode ? 1 : 2;
-
-                const candidates = this._candScratch;
-                candidates.length = 0;
-                for (let si = 0; si < 3; si++) {
-                    const s = slots[si];
-                    if (!(trailing >= maxTrailing && prevVal !== null && s === prevVal)) candidates.push(s);
-                }
-                if (candidates.length === 0) {
-                    candidates.push(slots[0], slots[1], slots[2]);
-                }
-
-                if (isHardMode && candidates.includes(0) && candidates.length > 1) {
-                    const roll = Math.random();
-                    if (roll < 0.15) {
-                        pick = 0;
-                    } else {
-                        const sides = this._sideCandScratch;
-                        sides.length = 0;
-                        for (let ci = 0; ci < candidates.length; ci++) {
-                            if (candidates[ci] !== 0) sides.push(candidates[ci]);
-                        }
-                        pick = sides[Math.floor(Math.random() * sides.length)];
-                    }
-                } else {
-                    pick = candidates[Math.floor(Math.random() * candidates.length)];
-                }
-            } catch (e) {
-                const r = Math.random();
-                const isHardMode = (typeof window.HardModeManager !== 'undefined' && window.HardModeManager.isEnabled);
-                if (isHardMode) {
-                    if (r < 0.425) {
-                        pick = slots[0];
-                    } else if (r < 0.85) {
-                        pick = slots[2];
-                    } else {
-                        pick = slots[1];
-                    }
-                } else {
-                    if (r < 0.33) {
-                        pick = slots[0];
-                    } else if (r < 0.66) {
-                        pick = slots[1];
-                    } else {
-                        pick = slots[2];
-                    }
-                }
-            }
-
-            realTile.position.x = pick;
-
-            if (pick === slots[0] || pick === slots[2]) {
-                positionsToSpawn.push(slots[1]);
-            } else { // pick === slots[1]
-                positionsToSpawn.push(Math.random() < 0.5 ? slots[0] : slots[2]);
-            }
+            if (mainX === slots[1]) positionsToSpawn.push(Math.random() < 0.5 ? slots[0] : slots[2]);
+            else positionsToSpawn.push(slots[1]);
         } else if (spawnCount === 2 && forceCount === 2) {
-            try {
-                const prevVal = (this.prevRealXs && this.prevRealXs.length) ? this.prevRealXs[this.prevRealXs.length - 1] : null;
-                const trailing = prevVal !== null ? this._countTrailingSame(prevVal) : 0;
-                const isHardMode = (typeof window.HardModeManager !== 'undefined' && window.HardModeManager.isEnabled);
-                const maxTrailing = isHardMode ? 1 : 2;
-
-                const candidates = this._candScratch;
-                candidates.length = 0;
-                for (let si = 0; si < 3; si++) {
-                    const s = slots[si];
-                    if (!(trailing >= maxTrailing && prevVal !== null && s === prevVal)) candidates.push(s);
-                }
-                if (candidates.length === 0) {
-                    candidates.push(slots[0], slots[1], slots[2]);
-                }
-
-                let pick;
-                if (isHardMode && candidates.includes(0) && candidates.length > 1) {
-                    const roll = Math.random();
-                    if (roll < 0.15) {
-                        pick = 0;
-                    } else {
-                        const sides = this._sideCandScratch;
-                        sides.length = 0;
-                        for (let ci = 0; ci < candidates.length; ci++) {
-                            if (candidates[ci] !== 0) sides.push(candidates[ci]);
-                        }
-                        pick = sides[Math.floor(Math.random() * sides.length)];
-                    }
-                } else {
-                    pick = candidates[Math.floor(Math.random() * candidates.length)];
-                }
-
-                realTile.position.x = pick;
-                for (let si = 0; si < 3; si++) {
-                    if (slots[si] !== pick) positionsToSpawn.push(slots[si]);
-                }
-            } catch (e) {
-                const r = Math.random();
-                const isHardMode = (typeof window.HardModeManager !== 'undefined' && window.HardModeManager.isEnabled);
-                if (isHardMode) {
-                    if (r < 0.425) {
-                        realTile.position.x = slots[0];
-                        positionsToSpawn.push(slots[1], slots[2]);
-                    } else if (r < 0.85) {
-                        realTile.position.x = slots[2];
-                        positionsToSpawn.push(slots[1], slots[0]);
-                    } else {
-                        realTile.position.x = slots[1];
-                        positionsToSpawn.push(slots[0], slots[2]);
-                    }
-                } else {
-                    if (r < 0.33) {
-                        realTile.position.x = slots[0];
-                        positionsToSpawn.push(slots[1], slots[2]);
-                    } else if (r < 0.66) {
-                        realTile.position.x = slots[1];
-                        positionsToSpawn.push(slots[0], slots[2]);
-                    } else {
-                        realTile.position.x = slots[2];
-                        positionsToSpawn.push(slots[1], slots[0]);
-                    }
-                }
+            for (let si = 0; si < 3; si++) {
+                if (slots[si] !== mainX) positionsToSpawn.push(slots[si]);
             }
         } else {
             const right1 = mainX + offset;
@@ -442,10 +353,6 @@ window.FakeBlocksManager = {
             fud.amplitude = 0;
             fud.baseX = 0;
             fud.originX = 0;
-
-            if (fakeTile.userData.isDelayedAppearance) {
-                fakeTile.visible = false;
-            }
 
             this.fakeTiles.push(fakeTile);
         }
@@ -1119,7 +1026,7 @@ window.FakeBlocksManager = {
                 if (fTile.visible && !fTile.userData.isEntering) fTile.visible = false;
                 continue;
             } else {
-                if (!fTile.visible && !fTile.userData.isDelayedAppearance) fTile.visible = true;
+                if (!fTile.visible) fTile.visible = true;
             }
 
             if (isDynamicMode) {
@@ -1137,7 +1044,7 @@ window.FakeBlocksManager = {
                 fTile.userData.themeColor = fTile.userData.staticThemeColor !== undefined ? fTile.userData.staticThemeColor : 0x00ffff;
             }
 
-            // Xử lý xuất hiện trễ
+            // Chờ đến reaction-distance mới bắt đầu đưa fake block về đúng vị trí beat.
             if (fTile.userData.isDelayedAppearance) {
                 const tileRound = (fTile.userData && typeof fTile.userData.roundValue !== 'undefined') ? fTile.userData.roundValue : (typeof roundCount !== 'undefined' ? roundCount : 0);
                 let reactionTime = 1.0;
@@ -1153,7 +1060,6 @@ window.FakeBlocksManager = {
                     fTile.userData.isDelayedAppearance = false;
 
                     if (isSlidingMode) {
-                        fTile.position.z = fTile.userData.targetZ - 40;
                         fTile.userData.isEntering = true;
                     } else {
                         fTile.position.z = fTile.userData.targetZ;

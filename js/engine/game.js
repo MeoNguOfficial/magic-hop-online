@@ -395,11 +395,11 @@ function calculateNextParabola(currentTargetIndex) {
     const nextTile = tiles[currentTargetIndex + 1];
     if (!currentTile || !nextTile) return;
 
-    let currentTileEffectiveZ = currentTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix') ? currentTile.userData.targetZ : currentTile.position.z;
+    let currentTileEffectiveZ = (currentTile.userData.isDelayedAppearance || (currentTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix'))) ? currentTile.userData.targetZ : currentTile.position.z;
     if (currentTile.userData && currentTile.userData.isDashTile) {
         currentTileEffectiveZ = (currentTile.userData.endZ !== undefined) ? currentTile.userData.endZ : (currentTile.position.z - (currentTile.userData.dashLength || 0) / 2);
     }
-    let nextTileEffectiveZ = nextTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix') ? nextTile.userData.targetZ : nextTile.position.z;
+    let nextTileEffectiveZ = (nextTile.userData.isDelayedAppearance || (nextTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix'))) ? nextTile.userData.targetZ : nextTile.position.z;
     if (nextTile.userData && nextTile.userData.isDashTile) {
         nextTileEffectiveZ = (nextTile.userData.startZ !== undefined) ? nextTile.userData.startZ : (nextTile.position.z + (nextTile.userData.dashLength || 0) / 2);
     }
@@ -429,7 +429,7 @@ function calculateRescueParabola(currentTargetIndex) {
         return;
     }
 
-    let nextTileEffectiveZ = nextTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix') ? nextTile.userData.targetZ : nextTile.position.z;
+    let nextTileEffectiveZ = (nextTile.userData.isDelayedAppearance || (nextTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix'))) ? nextTile.userData.targetZ : nextTile.position.z;
     if (nextTile.userData && nextTile.userData.isDashTile) {
         nextTileEffectiveZ = (nextTile.userData.startZ !== undefined) ? nextTile.userData.startZ : (nextTile.position.z + (nextTile.userData.dashLength || 0) / 2);
     }
@@ -3137,7 +3137,7 @@ function animate(rafTime) {
                 }
                 continue;
             } else {
-                if (!tile.visible && !tile.userData.isDelayedAppearance) {
+                if (!tile.visible) {
                     tile.visible = true;
                 }
             }
@@ -3278,7 +3278,7 @@ function animate(rafTime) {
                 }
             }
 
-            // Xử lý xuất hiện trễ (chỉ kích hoạt khi đang chơi thực sự để không lộ sớm trước lúc chạm)
+            // Chờ đến reaction-distance mới bắt đầu đưa block về đúng vị trí beat.
             if (isPlaying && tile.userData.isDelayedAppearance) {
                 const tileRound = (tile.userData && typeof tile.userData.roundValue !== 'undefined') ? tile.userData.roundValue : currentRoundCached;
                 let reactionTime = 1.0;
@@ -3292,7 +3292,6 @@ function animate(rafTime) {
                     tile.userData.isDelayedAppearance = false;
 
                     if (spawnAnimModeCached === 'slide' || spawnAnimModeCached === 'mix') {
-                        tile.position.z = tile.userData.targetZ - 40;
                         tile.userData.isEntering = true;
                     } else {
                         tile.position.z = tile.userData.targetZ;
@@ -3775,7 +3774,7 @@ function animate(rafTime) {
 
                             const landedTile = tiles[currentTileIndex + 1];
                             triggerTileBounce(landedTile);
-                            jumpStartRawZ = landedTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix') ? landedTile.userData.targetZ : landedTile.position.z;
+                            jumpStartRawZ = (landedTile.userData.isDelayedAppearance || (landedTile.userData.isEntering && (spawnAnimationMode === 'slide' || spawnAnimationMode === 'mix'))) ? landedTile.userData.targetZ : landedTile.position.z;
                             const driftRatio = diffX / (tileWidth * activeScale / 2);
                             let shockwaveScale = 1.0;
 
@@ -5118,6 +5117,10 @@ function performLastChanceRevive(snapshot) {
             if (nextTile.userData.isDelayedAppearance) {
                 nextTile.userData.isDelayedAppearance = false;
                 nextTile.visible = true;
+                if (nextTile.userData.targetZ !== undefined) {
+                    nextTile.position.z = nextTile.userData.targetZ;
+                }
+                nextTile.userData.isEntering = false;
             }
         }
         if (nextTile.matrixAutoUpdate === false && typeof nextTile.updateMatrix === 'function') {
