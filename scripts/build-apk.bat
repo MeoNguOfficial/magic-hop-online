@@ -17,8 +17,13 @@ if %errorlevel% neq 0 (
 )
 
 :: 2. Dong bo tai nguyen vao Android assets
-echo [2/4] Dang dong bo tai nguyen vao Android assets ...
-xcopy /e /i /y "www\*" "android\app\src\main\assets\public\" >nul
+echo [2/4] Dang dong bo Capacitor config va tai nguyen Android ...
+call npx cap sync android
+if %errorlevel% neq 0 (
+    echo [LOI] Khong the dong bo Capacitor config va tai nguyen Android!
+    pause
+    exit /b %errorlevel%
+)
 
 :: 3. Thiet lap moi truong SDK & JDK
 echo [3/4] Dang thiet lap Android SDK va JDK ...
