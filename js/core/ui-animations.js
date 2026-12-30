@@ -606,7 +606,8 @@
         const specs = [
             { container: '.main-nav-tabs-container', btnSelector: '.nav-btn.active', variant: 'main' },
             { container: '.personalize-tabs-container', btnSelector: '.tab-btn.active', variant: 'subtab' },
-            { container: '.settings-tabs-container', btnSelector: '.tab-btn.active', variant: 'subtab' }
+            { container: '.settings-tabs-container', btnSelector: '.tab-btn.active', variant: 'subtab' },
+            { container: '#account-subtabs', btnSelector: '.tab-btn.active', variant: 'subtab' }
         ];
         specs.forEach((spec) => {
             const cEl = document.querySelector(spec.container);

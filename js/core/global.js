@@ -597,7 +597,79 @@ let currentChangeSongRequest = 0;
 let tipInterval = null;
 let onlineCheckAbortController = null;
 
-// Cập nhật tiến trình tải nhạc & beatmap trên giao diện
+// Chạy hoạt ảnh bóng nảy qua gạch trong cả intro và loading map.
+function initHopLoadingAnimation() {
+    const HOP_MS = 460;
+    const HEIGHT = 130;
+    const RADIUS = 38;
+    const TILE_COUNT = 5;
+    const GAP = 210;
+    const FIRST_X = 210;
+    const TOP = 240;
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const loaders = Array.from(document.querySelectorAll('[data-hop-loader]')).map((root) => {
+        const ball = root.querySelector('.hop-loader-ball');
+        const tileLayer = root.querySelector('.hop-loader-tiles');
+        const tiles = Array.from({ length: TILE_COUNT }, (_, index) => {
+            const tile = document.createElementNS(svgNS, 'rect');
+            const attributes = {
+                x: FIRST_X + index * GAP - 95,
+                y: TOP,
+                width: 190,
+                height: 22,
+                rx: 5
+            };
+            Object.entries(attributes).forEach(([name, value]) => tile.setAttribute(name, value));
+            tileLayer.appendChild(tile);
+            return tile;
+        });
+        return { ball, tiles };
+    });
+
+    if (!loaders.length) return;
+
+    const draw = (loader, hop) => {
+        const progress = hop - Math.floor(hop);
+        const x = FIRST_X + hop * GAP;
+        const squash = Math.max(0, 1 - Math.min(progress, 1 - progress) / 0.1);
+        const onTile = Math.round(hop) >= 0 && Math.round(hop) < TILE_COUNT;
+        const impact = onTile ? squash : 0;
+        const rx = RADIUS * (1 + 0.22 * impact);
+        const ry = RADIUS * (1 - 0.22 * impact);
+        const y = TOP - ry - HEIGHT * 4 * progress * (1 - progress) + 6 * impact;
+
+        loader.ball.setAttribute('cx', x);
+        loader.ball.setAttribute('cy', y);
+        loader.ball.setAttribute('rx', rx);
+        loader.ball.setAttribute('ry', ry);
+        loader.ball.style.opacity = Math.max(0, Math.min(1, (hop + 1) / 0.3, (TILE_COUNT - hop) / 0.3));
+
+        loader.tiles.forEach((tile, index) => {
+            const sinceImpact = hop - index;
+            const impactFade = sinceImpact >= 0 && sinceImpact < 0.7 ? 1 - sinceImpact / 0.7 : 0;
+            tile.setAttribute('y', TOP + 8 * impactFade);
+            tile.style.fill = impactFade
+                ? `color-mix(in srgb, var(--hop-hit) ${impactFade * 100}%, var(--hop-fill))`
+                : '';
+        });
+    };
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        loaders.forEach((loader) => draw(loader, 2.5));
+        return;
+    }
+
+    let startTime;
+    const frame = (now) => {
+        startTime ??= now;
+        const hop = (((now - startTime) / HOP_MS) % (TILE_COUNT + 1)) - 1;
+        loaders.forEach((loader) => draw(loader, hop));
+        requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+}
+initHopLoadingAnimation();
+
 function updateMusicLoadingProgress(percent) {
     const progressBar = document.getElementById('music-progress-bar');
     const percentText = document.getElementById('music-load-percent');
@@ -2936,6 +3008,10 @@ window.handleMenuBackPress = function () {
 
 // Xử lý sự kiện nút Back từ Android Native (Cả phím cứng & cử chỉ vuốt cạnh)
 window.onAndroidNativeBackPressed = function () {
+    if (typeof window.closeApkVirtualKeyboard === 'function' && window.closeApkVirtualKeyboard()) {
+        return;
+    }
+
     const isPlay = (typeof window.isGamePlayActive === 'function')
         ? window.isGamePlayActive()
         : ((typeof isPlaying !== 'undefined' && isPlaying) || (typeof gameStarted !== 'undefined' && gameStarted));

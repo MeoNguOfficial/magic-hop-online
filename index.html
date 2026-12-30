@@ -1299,17 +1299,13 @@
             </div>
 
             <div id="intro-loading-container" class="space-y-4 w-full">
-                <!-- Concentric Arc Spinning Loader -->
-                <div class="flex justify-center items-center py-4">
-                    <svg class="w-16 h-16 text-cyan-400 magic-loader shrink-0" viewBox="25 25 50 50" fill="none">
-                        <circle class="loader-track" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="3"
-                            stroke-opacity="0.25"></circle>
-                        <circle class="loader-path" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4"
-                            stroke-linecap="round"></circle>
-                        <circle class="loader-core" r="4" cy="50" cx="50" fill="currentColor"></circle>
+                <div class="hop-loading-indicator" data-hop-loader aria-hidden="true">
+                    <svg class="hop-loading-svg" viewBox="0 0 1260 280">
+                        <g class="hop-loader-tiles"></g>
+                        <ellipse class="hop-loader-ball" />
                     </svg>
                 </div>
-                <div class="w-full h-2 bg-[#030916] rounded-full overflow-hidden p-0.5 border border-cyan-500/25">
+                <div class="w-full h-2 bg-[#030916] rounded-full overflow-hidden p-0.5 border border-cyan-500/25 hop-loading-progress-track">
                     <div id="intro-progress-bar" style="width: 0%;"
                         class="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-400 rounded-full transition-all duration-100">
                     </div>
@@ -4702,18 +4698,14 @@
     <div id="loading-overlay"
         class="ui2-tech-backdrop absolute inset-0 z-40 bg-[#02060f]/95 hidden flex flex-col justify-center items-center px-4">
         <div class="max-w-md w-full flex flex-col items-center">
-            <!-- Concentric Arc Spinning Loader -->
-            <div class="flex justify-center items-center py-4 mb-4">
-                <svg class="w-16 h-16 text-cyan-400 magic-loader shrink-0" viewBox="25 25 50 50" fill="none">
-                    <circle class="loader-track" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="3"
-                        stroke-opacity="0.25"></circle>
-                    <circle class="loader-path" r="20" cy="50" cx="50" stroke="currentColor" stroke-width="4"
-                        stroke-linecap="round"></circle>
-                    <circle class="loader-core" r="4" cy="50" cx="50" fill="currentColor"></circle>
+            <div class="hop-loading-indicator mb-4" data-hop-loader aria-hidden="true">
+                <svg class="hop-loading-svg" viewBox="0 0 1260 280">
+                    <g class="hop-loader-tiles"></g>
+                    <ellipse class="hop-loader-ball" />
                 </svg>
             </div>
 
-            <div class="w-full h-2 bg-[#030916] rounded-full overflow-hidden p-0.5 border border-cyan-500/25 mb-3">
+            <div class="w-full h-2 bg-[#030916] rounded-full overflow-hidden p-0.5 border border-cyan-500/25 mb-3 hop-loading-progress-track">
                 <div id="music-progress-bar" style="width: 0%;"
                     class="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-400 rounded-full transition-all duration-100">
                 </div>

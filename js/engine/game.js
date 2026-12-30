@@ -1682,7 +1682,7 @@ async function initThree() {
                         return null;
                     },
                     onAfterShow: () => {
-                        if ((btn.id === 'nav-personalize' || btn.id === 'nav-settings') && typeof window.UIAnimator.syncAllTabIndicators === 'function') {
+                        if ((btn.id === 'nav-personalize' || btn.id === 'nav-settings' || btn.id === 'nav-account') && typeof window.UIAnimator.syncAllTabIndicators === 'function') {
                             window.UIAnimator.syncAllTabIndicators(true);
                         }
                         if (typeof window.adjustTabsKerning === 'function') {
@@ -5024,7 +5024,7 @@ function renderGameOverMiniMusicCard({ isVictory = false, isAsian = false, isRag
     }
 
     const victoryExtras = isVictory ? " bg-[#030916]/95 shadow-[inset_0_1px_0_rgba(251,191,36,0.16)]" : "";
-    gameOverMiniCard.className = `relative z-20 flex flex-col items-center justify-center px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-2xl border ${cardBorder}${victoryExtras} w-max max-w-[92vw] sm:max-w-md pointer-events-none`;
+    gameOverMiniCard.className = `relative z-20 flex flex-col items-center justify-center px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-2xl border ${cardBorder}${victoryExtras} w-full max-w-[92vw] sm:max-w-md pointer-events-none`;
 
     const songList = typeof activePlaylist !== 'undefined' ? activePlaylist : playlist;
     const song = (songList && songList[selectedSongIndex]) ? songList[selectedSongIndex] : {};
@@ -5040,7 +5040,7 @@ function renderGameOverMiniMusicCard({ isVictory = false, isAsian = false, isRag
                 <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full ${iconBg} flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4 sm:w-5 sm:h-5 ${iconColor} animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path></svg>
                 </div>
-                <div class="flex flex-col items-start overflow-hidden min-w-0 flex-1 max-w-[200px] sm:max-w-[260px]">
+                <div class="flex flex-col items-start overflow-hidden min-w-0 flex-1">
                     <div class="${textColor} font-orbitron font-bold text-xs sm:text-sm overflow-hidden whitespace-nowrap w-full relative flex justify-start marquee-container" style="text-shadow: ${textShadow}">
                         <span class="marquee-text inline-block">${songName}</span>
                     </div>
@@ -6617,7 +6617,7 @@ function showTapToOverlay(type = 'start') {
     if (!miniCard) {
         miniCard = document.createElement('div');
         miniCard.id = 'tap-mini-music-card';
-        miniCard.className = "absolute top-12 left-1/2 -translate-x-1/2 flex flex-col items-center justify-center px-6 py-3 rounded-2xl border border-cyan-500/40 bg-[#030916]/95 shadow-[0_0_20px_rgba(34,211,238,0.22),inset_0_1px_0_rgba(251,191,36,0.16)] min-w-[220px] max-w-[90vw] md:max-w-md pointer-events-none";
+        miniCard.className = "absolute top-12 left-1/2 -translate-x-1/2 flex flex-col items-center justify-center px-6 py-3 rounded-2xl border border-cyan-500/40 bg-[#030916]/95 shadow-[0_0_20px_rgba(34,211,238,0.22),inset_0_1px_0_rgba(251,191,36,0.16)] w-full max-w-[90vw] md:max-w-md pointer-events-none";
         tapToPlayOverlay.appendChild(miniCard);
     }
 
@@ -6661,7 +6661,7 @@ function showTapToOverlay(type = 'start') {
                 <div class="w-10 h-10 rounded-full bg-cyan-900/50 flex items-center justify-center border border-cyan-500/50 shrink-0">
                     <svg class="w-5 h-5 text-pink-400 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path></svg>
                 </div>
-                <div class="flex flex-col items-start overflow-hidden w-full max-w-[150px]">
+                <div class="flex flex-col items-start overflow-hidden flex-1 min-w-0">
                     <div class="text-cyan-300 font-orbitron font-bold text-sm overflow-hidden whitespace-nowrap w-full relative flex justify-start marquee-container" style="text-shadow: 0 0 8px rgba(34,211,238,0.6)">
                         <span class="marquee-text inline-block">${songName}</span>
                     </div>
@@ -6670,7 +6670,7 @@ function showTapToOverlay(type = 'start') {
             </div>
             ${song.copyright_status ? `
             <div id="copyright-check-btn" class="mt-3 w-full py-1.5 px-3 rounded-lg ${copyrightBgClass} border ${copyrightBorderClass} text-[10px] font-orbitron font-bold ${copyrightColorClass} ${copyrightHoverBgClass} ${copyrightHoverTextClass} transition-all flex justify-between items-center cursor-pointer pointer-events-auto ${copyrightShadowClass}">
-                <div id="copyright-text-wrapper" class="flex-1 overflow-hidden whitespace-nowrap min-w-0 max-w-[65vw] sm:max-w-[250px] pr-2">
+                <div class="flex-1 min-w-0 pr-2 whitespace-normal break-words">
                     <span>COPYRIGHT: <span class="text-gray-300">${song.copyright_status}</span></span>
                 </div>
                 <svg class="w-3 h-3 ${copyrightColorClass} shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -6692,15 +6692,6 @@ function showTapToOverlay(type = 'start') {
             setupCopyrightCheck(songName, songArtist, song.copyright_status);
         }
 
-        if (song.copyright_status) {
-            setTimeout(() => {
-                const wrapper = document.getElementById('copyright-text-wrapper');
-                if (wrapper && wrapper.scrollWidth > wrapper.clientWidth + 2) {
-                    const textHtml = wrapper.innerHTML;
-                    wrapper.innerHTML = '<marquee scrollamount="3" behavior="scroll" direction="left" class="w-full">' + textHtml + '</marquee>';
-                }
-            }, 100);
-        }
     }
 
     // --- QUICK SETTINGS PANEL ---
