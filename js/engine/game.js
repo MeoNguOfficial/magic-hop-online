@@ -5156,15 +5156,15 @@ function performLastChanceRevive(snapshot) {
     window._reviveStartOffset = targetBeatTime;
 
     // Reset trạng thái rơi/thua (KHÔNG reset score và KHÔNG đụng currentBeatIndex của bộ spawn cuối hàng),
-    // tua bóng & camera về gạch lùi 1 beat
+    // giữ isPaused = false để cảnh 3D không bị đóng băng khi chờ Tap To Resume (chỉ đóng băng khi pause game)
     isFalling = false;
     isFailTransition = false;
     isInEndingTransition = false;
     failTimeElapsed = 0;
     isPlaying = false;
     window.isPlaying = false;
-    isPaused = true;
-    window.isPaused = true;
+    isPaused = false;
+    window.isPaused = false;
     _smoothedAudioDrift = 0;
 
     resetFailAudioEffect({ restorePitchFlag: true, restoreVolume: true });
