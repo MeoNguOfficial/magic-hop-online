@@ -1855,14 +1855,19 @@ function initFeaturedDiscHero() {
                     searchInput.value = '';
                     if (typeof window.refreshPlaylist === 'function') window.refreshPlaylist('');
                 }
+                if (window.isAndroidAPK && searchInput) searchInput.blur();
                 searchFilterSection.classList.remove('is-expanded');
                 searchFilterSection.classList.remove('has-open-dropdown');
             } else {
                 window._searchSectionUserPinned = true;
                 searchFilterSection.classList.add('is-expanded');
-                setTimeout(() => {
+                if (window.isAndroidAPK) {
                     if (searchInput) searchInput.focus();
-                }, 150);
+                } else {
+                    setTimeout(() => {
+                        if (searchInput) searchInput.focus();
+                    }, 150);
+                }
             }
         });
     }

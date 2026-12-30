@@ -3008,10 +3008,6 @@ window.handleMenuBackPress = function () {
 
 // Xử lý sự kiện nút Back từ Android Native (Cả phím cứng & cử chỉ vuốt cạnh)
 window.onAndroidNativeBackPressed = function () {
-    if (typeof window.closeApkVirtualKeyboard === 'function' && window.closeApkVirtualKeyboard()) {
-        return;
-    }
-
     const isPlay = (typeof window.isGamePlayActive === 'function')
         ? window.isGamePlayActive()
         : ((typeof isPlaying !== 'undefined' && isPlaying) || (typeof gameStarted !== 'undefined' && gameStarted));
