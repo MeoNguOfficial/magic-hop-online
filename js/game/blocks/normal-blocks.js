@@ -927,7 +927,7 @@ function getTileFromPool(forceNew = false) {
 let lastTileWasDelayed = false;
 
 // --- TỈ LỆ BLOCK THƯỜNG NẰM GẦN THEO TRỤC X (chỉnh ở đây) ---
-window.NEAR_X_CHANCE = { normal: 0.5, hard: 0.3, asian: 0.1 };
+window.NEAR_X_CHANCE = { normal: 0.25, hard: 0.15, asian: 0.05 };
 const NEAR_X_MAX = 2.25; // "Gần": lệch 0 -> 2.25 (tối đa nửa block)
 window.FAR_X_MIN = { normal: 4.0, hard: 4.5, asian: 5.0 }; // "Xa": lệch từ mức này -> 6.0, không vượt biên ±4.5
 const FAR_X_MAX = 6.0;

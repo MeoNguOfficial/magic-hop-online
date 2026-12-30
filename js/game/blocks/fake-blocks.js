@@ -564,7 +564,8 @@ window.FakeBlocksManager = {
         let spawnMode = 'NONE';
         if (cyclePos >= 30 && cyclePos < 60) spawnMode = 'SNAP_3_ONE_FAKE';
         else if (cyclePos >= 90 && cyclePos < 120) {
-            spawnMode = ((this.spawnCounter - 1) % 2 === 0) ? 'RANDOM' : 'FORCE_3';
+            // Đợt 2: so le 3 block - 2 block (quyết định ngay trước khi spawn)
+            spawnMode = 'SOLE';
         }
         else if (cyclePos >= 150 && cyclePos < 180) {
             spawnMode = 'FORCE_3';
@@ -585,7 +586,7 @@ window.FakeBlocksManager = {
         }
 
         if (isSameRow) {
-            if (spawnMode === 'FORCE_3' || spawnMode === 'SNAP_3_ONE_FAKE') {
+            if (spawnMode === 'FORCE_3' || spawnMode === 'SNAP_3_ONE_FAKE' || spawnMode === 'SOLE') {
                 const slots = this._trackSlots;
 
                 if (this.realBlocksOnCurrentZ >= 3) {
@@ -755,6 +756,14 @@ window.FakeBlocksManager = {
         if (spawnMode === 'NONE') {
             try { this._recordRealX(tile.position.x); } catch (e) { }
             return;
+        }
+
+        // Chỉ lật lượt khi thực sự spawn hàng mới, nên luôn đúng thứ tự 3-2-3-2
+        if (spawnMode === 'SOLE') {
+            spawnMode = this._soleTwoNext ? 'SNAP_3_ONE_FAKE' : 'FORCE_3';
+            this._soleTwoNext = !this._soleTwoNext;
+        } else {
+            this._soleTwoNext = false; // mỗi đợt 2 luôn bắt đầu bằng hàng 3 block
         }
 
         this.createFakeTile(tile, timeDiff, spawnMode === 'FORCE_3' ? 2 : (spawnMode === 'SNAP_3_ONE_FAKE' ? 'SNAP_3_ONE_FAKE' : null));
@@ -1185,6 +1194,7 @@ window.FakeBlocksManager = {
         this.fragments = [];
 
         this.spawnCounter = 0;
+        this._soleTwoNext = false;
         this.lastSpawnZ = null;
         this.lastSpawnTime = null;
         this.lastRowId = null;
