@@ -1,5 +1,7 @@
 // timeDiff từ mức này trở lên: block thật ở hàng fake lệch 2 block, dưới mức này lệch 1 block
 window.FAKE_TWO_BLOCK_TIME = 0.5;
+// Nhịp 0.25s -> <0.5s: xác suất lệch 2 block
+window.FAKE_MID_TWO_BLOCK_CHANCE = { normal: 0.05, hard: 0.15, asian: 0.25 };
 // Xác suất vẫn chỉ lệch 1 block dù timeDiff >= FAKE_TWO_BLOCK_TIME
 window.FAKE_ONE_BLOCK_CHANCE = { normal: 0.25, hard: 0.15, asian: 0.05 };
 
@@ -178,7 +180,12 @@ window.FakeBlocksManager = {
         const isAsian = !!(window.AsianModeManager && window.AsianModeManager.isEnabled);
         const isHard = !!(window.HardModeManager && window.HardModeManager.isEnabled);
         const oneChance = isAsian ? chances.asian : (isHard ? chances.hard : chances.normal);
-        if (timeDiff >= window.FAKE_TWO_BLOCK_TIME && Math.random() >= oneChance) {
+        const mid = window.FAKE_MID_TWO_BLOCK_CHANCE;
+        const midChance = isAsian ? mid.asian : (isHard ? mid.hard : mid.normal);
+        const useTwo = timeDiff >= window.FAKE_TWO_BLOCK_TIME
+            ? Math.random() >= oneChance
+            : (timeDiff >= 0.25 && Math.random() < midChance);
+        if (useTwo) {
             target = Math.max(...dists); // 2 block: slot xa nhất
         } else {
             const far = dists.filter(d => d >= 3.0); // 1 block: slot gần nhất mà lệch >= 3

@@ -368,6 +368,8 @@ window.DashBlocksManager = {
         const ud = tile.userData;
         ud.isDashTile = true;
         ud.dashShockwaveTriggered = false;
+        ud.dashScorePointsAwarded = 0;
+        ud.dashComboBase = 0;
         ud.themeColor = (typeof dynamicColorsEnabled !== 'undefined' && dynamicColorsEnabled && typeof currentFrameHex !== 'undefined') ? currentFrameHex : 0xffaa00;
         ud.dashLength = dashLength;
         ud.physicalLength = physicalLength;

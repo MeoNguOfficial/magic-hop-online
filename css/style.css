@@ -1057,6 +1057,18 @@ body.disable-animations #music-progress-bar {
     filter: drop-shadow(0 0 3px rgba(0, 240, 255, 0.45));
 }
 
+#fps-hud.fps-mode-large #fps-graph-canvas {
+    width: 180px !important;
+    height: 48px !important;
+}
+
+@media (max-width: 480px) {
+    #fps-hud.fps-mode-large #fps-graph-canvas {
+        width: 156px !important;
+        height: 42px !important;
+    }
+}
+
 /* ============================================================ */
 /*  Difficulty & Extension Items - Fixed-Width Themed Borders   */
 /*  (Zero layout shift / no size change on click or hover)     */
@@ -1951,6 +1963,12 @@ body.disable-animations .ui2-pcb-flow {
 .settings-tabs-container .tab-btn.active,
 #account-subtabs .tab-btn.active {
     box-shadow: inset 0 1px 0 rgba(251, 191, 36, 0.35), 0 0 12px var(--theme-glow, rgba(34, 211, 238, 0.25));
+}
+
+body:not(.disable-animations) .personalize-tabs-container .tab-btn:hover:not(:active),
+body:not(.disable-animations) .settings-tabs-container .tab-btn:hover:not(:active),
+body:not(.disable-animations) #account-subtabs .tab-btn:hover:not(:active) {
+    transform: none;
 }
 
 /* --- 3. BEATMAP LEFT VINYL MUSIC DISC + UI 2.0 BEATMAP CARD --- */

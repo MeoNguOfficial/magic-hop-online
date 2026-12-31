@@ -3874,28 +3874,17 @@
                                             class="accent-cyan-400 w-4 h-4 transition-opacity">
                                     </label>
 
-                                    <label
-                                        class="flex items-center justify-between text-xs text-gray-300 cursor-pointer">
-                                        <div class="flex flex-col">
-                                            <span class="font-bold uppercase text-gray-200"
-                                                data-i18n="show_fps_title">Hiển thị FPS</span>
-                                            <span class="text-[9px] text-gray-500" data-i18n="show_fps_desc">Hiển thị số
-                                                khung hình trên giây để theo dõi hiệu năng.</span>
-                                        </div>
-                                        <input type="checkbox" id="toggle-show-fps" class="accent-cyan-400 w-4 h-4">
-                                    </label>
-
-                                    <label id="label-show-fps-graph"
-                                        class="flex items-center justify-between text-xs text-gray-300 cursor-pointer pl-3 border-l-2 border-cyan-500/30">
-                                        <div class="flex flex-col">
-                                            <span class="font-bold uppercase text-gray-200"
-                                                data-i18n="show_fps_graph_title">Biểu đồ FPS</span>
-                                            <span class="text-[9px] text-gray-500" data-i18n="show_fps_graph_desc">Hiển
-                                                thị đồ thị thời gian thực theo dõi sự ổn định khung hình.</span>
-                                        </div>
-                                        <input type="checkbox" id="toggle-show-fps-graph"
-                                            class="accent-cyan-400 w-4 h-4">
-                                    </label>
+                                    <div class="flex items-center justify-between gap-3 text-xs text-gray-300 pl-3 border-l-2 border-cyan-500/30">
+                                        <span class="font-bold uppercase text-gray-200"
+                                            data-i18n="fps_display_mode_title">Kiểu hiển thị FPS</span>
+                                        <select id="fps-display-mode"
+                                            class="max-w-[190px] bg-[#0c081e] text-white border border-cyan-500/30 p-1.5 rounded-lg text-[10px] focus:outline-none cursor-pointer font-orbitron">
+                                            <option value="compact" data-i18n="fps_display_mode_compact">Chỉ FPS + Frametime</option>
+                                            <option value="original" data-i18n="fps_display_mode_original">Đồ thị gốc + FPS + Frametime</option>
+                                            <option value="large" data-i18n="fps_display_mode_large">Đồ thị lớn + FPS + Frametime</option>
+                                            <option value="hidden" data-i18n="fps_display_mode_hidden">Không hiển thị</option>
+                                        </select>
+                                    </div>
 
                                     <!-- Cài đặt Đồng bộ & Giới hạn FPS -->
                                     <div class="space-y-2.5 p-3 rounded-xl bg-slate-900/40 border border-cyan-500/20">

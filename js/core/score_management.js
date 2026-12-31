@@ -320,27 +320,30 @@ function calculateSingleHit(isPerfect, currentScore, currentCombo, currentNonPer
 }
 
 /**
- * Tính điểm Dual-Center cho dải Dash Tile.
- * Chỉ cộng điểm combo khi trúng tâm cả 2 đầu (entrance & exit), còn lại mặc định +2 điểm.
+ * Tính điểm cho dải Dash Tile dựa trên số đoạn dài 3 đơn vị.
+ * Tâm ở đầu dash quyết định combo; điểm theo chiều dài vẫn được cộng khi lệch tâm.
  * Ghi kết quả vào _scoreResult (Zero-Allocation).
  */
-function calculateDashHit(dashStartCenterHit, dashEndCenterHit, currentScore, currentCombo, currentNonPerfectStreak, currentTileScale) {
-    const bothCenter = !!(dashStartCenterHit && dashEndCenterHit);
+function calculateDashHit(dashStartCenterHit, dashLength, currentScore, currentCombo, currentNonPerfectStreak, currentTileScale, alreadyScoredPoints = 0) {
+    const isPerfect = !!dashStartCenterHit;
+    const lengthPoints = Math.max(1, Math.floor(Math.max(0, dashLength) / 3));
+    const scoredLengthPoints = Math.min(lengthPoints, Math.max(0, alreadyScoredPoints));
     let nextScore = currentScore;
     let nextCombo = currentCombo;
     let nextNonPerfect = currentNonPerfectStreak;
     let nextScale = currentTileScale;
     let deltaScore = 0;
 
-    if (bothCenter) {
+    if (isPerfect) {
         nextNonPerfect = 0;
-        const combo1 = nextCombo + 1;
-        const combo2 = nextCombo + 2;
-        nextCombo += 2;
+        deltaScore = lengthPoints - scoredLengthPoints;
+        if (scoredLengthPoints === 0) {
+            deltaScore += calculateComboPoints(nextCombo) - 1;
+        }
+        nextCombo++;
         if (nextCombo >= COMBO_SCALE_RECOVERY_THRESHOLD) {
             nextScale = Math.min(TILE_SCALE_MAX, nextScale + TILE_SCALE_STEP);
         }
-        deltaScore = calculateComboPoints(combo1) + calculateComboPoints(combo2);
         nextScore += deltaScore;
     } else {
         nextNonPerfect++;
@@ -348,8 +351,8 @@ function calculateDashHit(dashStartCenterHit, dashEndCenterHit, currentScore, cu
             nextScale = Math.max(TILE_SCALE_MIN, nextScale - TILE_SCALE_STEP);
         }
         nextCombo = 0;
-        deltaScore = 2;
-        nextScore += 2;
+        deltaScore = lengthPoints - scoredLengthPoints;
+        nextScore += deltaScore;
     }
 
     _scoreResult.score = nextScore;
@@ -357,8 +360,16 @@ function calculateDashHit(dashStartCenterHit, dashEndCenterHit, currentScore, cu
     _scoreResult.comboCount = nextCombo;
     _scoreResult.nonPerfectStreak = nextNonPerfect;
     _scoreResult.currentTileScale = nextScale;
-    _scoreResult.isPerfect = bothCenter;
+    _scoreResult.isPerfect = isPerfect;
     return _scoreResult;
+}
+
+function calculateDashProgressPoints(isPerfect, newLengthPoints, scoredLengthPoints, currentCombo) {
+    let deltaScore = Math.max(0, newLengthPoints);
+    if (isPerfect && scoredLengthPoints === 0 && deltaScore > 0) {
+        deltaScore += calculateComboPoints(currentCombo) - 1;
+    }
+    return deltaScore;
 }
 
 window.ScoreManagement = Object.freeze({
@@ -379,5 +390,6 @@ window.ScoreManagement = Object.freeze({
     saveBestScore,
     calculateComboPoints,
     calculateSingleHit,
+    calculateDashProgressPoints,
     calculateDashHit
 });

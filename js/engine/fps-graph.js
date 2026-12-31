@@ -14,14 +14,17 @@
     let fpsValueEl = null;
     let fpsTimeEl = null;
     let hudContainer = null;
+    let fpsDisplayModeSelect = null;
 
     let isVisible = false;
     let isGraphVisible = true;
+    let currentMode = 'original';
     let lastDrawTime = 0;
     let bufferIndex = 0;
     let minFps = 60;
     let maxFps = 60;
     let minMaxResetTime = 0;
+    const DISPLAY_MODES = ['compact', 'original', 'large', 'hidden'];
 
     // Gradient cache tái sử dụng để triệt tiêu 100% việc tạo mới đối tượng trên Heap
     let cachedCyanGrad = null;
@@ -33,6 +36,14 @@
     let lastFpsValue = -1;
     let lastFpsColor = '';
     let lastFrameMsTenths = -1;
+    let latestFrameMsTenths = -1;
+
+    function renderFrameTime() {
+        if (fpsTimeEl && latestFrameMsTenths >= 0 && latestFrameMsTenths !== lastFrameMsTenths) {
+            lastFrameMsTenths = latestFrameMsTenths;
+            fpsTimeEl.textContent = `${(latestFrameMsTenths / 10).toFixed(1)}ms`;
+        }
+    }
 
     function getGradient(ctx, h, colorType) {
         if (!cachedCyanGrad || cachedGradH !== h) {
@@ -63,26 +74,18 @@
             fpsValueEl = document.getElementById('fps-value-text');
             fpsTimeEl = document.getElementById('fps-frametime-text');
             hudContainer = document.getElementById('fps-hud');
+            fpsDisplayModeSelect = document.getElementById('fps-display-mode');
 
-            if (typeof showFpsEnabled !== 'undefined') {
-                this.setVisible(showFpsEnabled);
-            }
-            if (typeof showFpsGraphEnabled !== 'undefined') {
-                this.setGraphVisible(showFpsGraphEnabled);
-            }
+            this.setMode(window.fpsDisplayMode || 'hidden');
 
-            // Click vào HUD để bật/tắt nhanh graph
+            // Click vào HUD để chuyển nhanh qua các chế độ hiển thị.
             if (hudContainer && !hudContainer._graphClickListenerAttached) {
                 hudContainer._graphClickListenerAttached = true;
                 hudContainer.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    const newState = this.toggleGraph();
-                    if (typeof showFpsGraphEnabled !== 'undefined') {
-                        window.showFpsGraphEnabled = newState;
-                        localStorage.setItem('showFpsGraphEnabled', newState);
-                    }
-                    const toggleInput = document.getElementById('toggle-show-fps-graph');
-                    if (toggleInput) toggleInput.checked = newState;
+                    const nextIndex = (DISPLAY_MODES.indexOf(currentMode) + 1) % DISPLAY_MODES.length;
+                    this.setMode(DISPLAY_MODES[nextIndex]);
+                    if (fpsDisplayModeSelect) fpsDisplayModeSelect.value = currentMode;
                 });
             }
         },
@@ -98,24 +101,37 @@
                     hudContainer.style.display = 'none';
                 }
             }
-        },
-
-        setGraphVisible: function (visible) {
-            isGraphVisible = !!visible;
-            if (canvas) {
-                if (isGraphVisible) {
-                    canvas.classList.remove('hidden');
-                    canvas.style.display = 'block';
-                } else {
-                    canvas.classList.add('hidden');
-                    canvas.style.display = 'none';
-                }
+            if (isVisible) {
+                lastFpsValue = -1;
+                lastFpsColor = '';
+                lastFrameMsTenths = -1;
+                renderFrameTime();
             }
         },
 
-        toggleGraph: function () {
-            this.setGraphVisible(!isGraphVisible);
-            return isGraphVisible;
+        setMode: function (mode) {
+            currentMode = DISPLAY_MODES.includes(mode) ? mode : 'hidden';
+            window.fpsDisplayMode = currentMode;
+            const isFpsVisible = currentMode !== 'hidden';
+            if (typeof showFpsEnabled !== 'undefined') {
+                showFpsEnabled = isFpsVisible;
+            }
+            localStorage.setItem('showFpsEnabled', isFpsVisible);
+            localStorage.setItem('fpsDisplayMode', currentMode);
+
+            this.setVisible(isFpsVisible);
+            isGraphVisible = currentMode === 'original' || currentMode === 'large';
+            if (hudContainer) {
+                hudContainer.classList.toggle('fps-mode-large', currentMode === 'large');
+            }
+            if (canvas) {
+                canvas.classList.toggle('hidden', !isGraphVisible);
+                canvas.style.display = isGraphVisible ? 'block' : 'none';
+            }
+            if (fpsDisplayModeSelect && fpsDisplayModeSelect.value !== currentMode) {
+                fpsDisplayModeSelect.value = currentMode;
+            }
+            renderFrameTime();
         },
 
         /**
@@ -135,10 +151,21 @@
             }
             bufferIndex = 0;
             lastDrawTime = 0;
+            lastFpsValue = -1;
+            lastFpsColor = '';
+            lastFrameMsTenths = -1;
+            latestFrameMsTenths = -1;
+            if (fpsTimeEl) fpsTimeEl.textContent = '-- ms';
         },
 
         record: function (now, currentFps, delta) {
+            const safeDelta = (typeof delta === 'number' && !isNaN(delta) && delta > 0 && delta <= 0.05)
+                ? delta
+                : (1 / Math.max(1, currentFps));
+            latestFrameMsTenths = Math.round(safeDelta * 10000);
             if (!isVisible) return;
+
+            renderFrameTime();
 
             // Đưa mẫu FPS vào bộ nhớ đệm vòng (circular buffer)
             fpsBuffer[bufferIndex] = currentFps;
@@ -164,15 +191,6 @@
                 if (nextColor !== lastFpsColor) {
                     lastFpsColor = nextColor;
                     fpsValueEl.style.color = nextColor;
-                }
-            }
-
-            if (fpsTimeEl) {
-                const safeDelta = (typeof delta === 'number' && !isNaN(delta) && delta > 0 && delta <= 0.05) ? delta : (1 / Math.max(1, currentFps));
-                const frameMsTenths = Math.round(safeDelta * 10000);
-                if (frameMsTenths !== lastFrameMsTenths) {
-                    lastFrameMsTenths = frameMsTenths;
-                    fpsTimeEl.textContent = `${(frameMsTenths / 10).toFixed(1)}ms`;
                 }
             }
 

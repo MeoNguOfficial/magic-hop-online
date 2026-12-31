@@ -27,6 +27,7 @@ const VALID_LOCAL_STORAGE_KEYS = new Set([
     'showHitboxEnabled',
     'showFpsEnabled',
     'showFpsGraphEnabled',
+    'fpsDisplayMode',
     'uiAnimationsEnabled',
     'spawnAnimationMode',
     'sensitivity',
@@ -222,8 +223,23 @@ let ballTrailEnabled = JSON.parse(localStorage.getItem('ballTrailEnabled')) !== 
 let showBoundariesEnabled = JSON.parse(localStorage.getItem('showBoundariesEnabled')) !== false;
 let advancedBoundariesEnabled = JSON.parse(localStorage.getItem('advancedBoundariesEnabled')) !== false;
 let showHitboxEnabled = JSON.parse(localStorage.getItem('showHitboxEnabled')) === true;
-let showFpsEnabled = JSON.parse(localStorage.getItem('showFpsEnabled')) === true;
-let showFpsGraphEnabled = JSON.parse(localStorage.getItem('showFpsGraphEnabled')) !== false;
+let showFpsEnabled = localStorage.getItem('showFpsEnabled') === 'true';
+const showFpsGraphEnabled = JSON.parse(localStorage.getItem('showFpsGraphEnabled')) !== false;
+const storedFpsDisplayMode = localStorage.getItem('fpsDisplayMode');
+const migratedFpsDisplayMode = new Map([
+    ['original', 'original'],
+    ['large', 'large'],
+    ['detail', 'original'],
+    ['compact', 'compact'],
+    ['hidden', 'hidden']
+]).get(storedFpsDisplayMode) || (showFpsGraphEnabled ? 'original' : 'compact');
+window.fpsDisplayMode = showFpsEnabled && migratedFpsDisplayMode !== 'hidden'
+    ? migratedFpsDisplayMode
+    : 'hidden';
+showFpsEnabled = window.fpsDisplayMode !== 'hidden';
+localStorage.setItem('fpsDisplayMode', window.fpsDisplayMode);
+localStorage.setItem('showFpsEnabled', showFpsEnabled);
+localStorage.removeItem('showFpsGraphEnabled');
 let uiAnimationsEnabled = JSON.parse(localStorage.getItem('uiAnimationsEnabled')) !== false;
 let spawnAnimationMode = localStorage.getItem('spawnAnimationMode') || 'slide';
 if (spawnAnimationMode === 'fall') {
@@ -2229,17 +2245,14 @@ document.addEventListener('DOMContentLoaded', () => {
         window.updateFullscreenUI();
     }
 
-    const toggleShowFps = document.getElementById('toggle-show-fps');
-    const toggleShowFpsGraph = document.getElementById('toggle-show-fps-graph');
-    const labelShowFpsGraph = document.getElementById('label-show-fps-graph');
+    const fpsDisplayModeSelect = document.getElementById('fps-display-mode');
     const fpsHud = document.getElementById('fps-hud');
 
     function syncFpsHudAndSettings() {
         if (typeof FPSGraphManager !== 'undefined') {
-            FPSGraphManager.setVisible(showFpsEnabled);
-            FPSGraphManager.setGraphVisible(showFpsGraphEnabled);
+            FPSGraphManager.setMode(window.fpsDisplayMode);
         } else if (fpsHud) {
-            if (showFpsEnabled) {
+            if (window.fpsDisplayMode !== 'hidden') {
                 fpsHud.classList.remove('hidden');
                 fpsHud.style.display = 'flex';
             } else {
@@ -2247,32 +2260,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 fpsHud.style.display = 'none';
             }
         }
-        if (labelShowFpsGraph) {
-            if (showFpsEnabled) {
-                labelShowFpsGraph.classList.remove('opacity-40', 'pointer-events-none');
-            } else {
-                labelShowFpsGraph.classList.add('opacity-40', 'pointer-events-none');
-            }
+        if (fpsDisplayModeSelect && fpsDisplayModeSelect.value !== window.fpsDisplayMode) {
+            fpsDisplayModeSelect.value = window.fpsDisplayMode;
         }
     }
 
     syncFpsHudAndSettings();
 
-    if (toggleShowFps) {
-        toggleShowFps.checked = showFpsEnabled;
-        toggleShowFps.addEventListener('change', (e) => {
-            showFpsEnabled = e.target.checked;
-            localStorage.setItem('showFpsEnabled', showFpsEnabled);
-            syncFpsHudAndSettings();
-        });
-    }
-
-    if (toggleShowFpsGraph) {
-        toggleShowFpsGraph.checked = showFpsGraphEnabled;
-        toggleShowFpsGraph.addEventListener('change', (e) => {
-            showFpsGraphEnabled = e.target.checked;
-            localStorage.setItem('showFpsGraphEnabled', showFpsGraphEnabled);
-            syncFpsHudAndSettings();
+    if (fpsDisplayModeSelect) {
+        fpsDisplayModeSelect.value = window.fpsDisplayMode;
+        fpsDisplayModeSelect.addEventListener('change', (e) => {
+            if (typeof FPSGraphManager !== 'undefined') {
+                FPSGraphManager.setMode(e.target.value);
+            } else {
+                window.fpsDisplayMode = e.target.value;
+                showFpsEnabled = e.target.value !== 'hidden';
+                localStorage.setItem('showFpsEnabled', showFpsEnabled);
+                localStorage.setItem('fpsDisplayMode', e.target.value);
+                syncFpsHudAndSettings();
+            }
         });
     }
 

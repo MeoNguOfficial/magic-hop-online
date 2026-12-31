@@ -931,12 +931,17 @@ window.NEAR_X_CHANCE = { normal: 0.25, hard: 0.15, asian: 0.05 };
 const NEAR_X_MAX = 2.25; // "Gần": lệch 0 -> 2.25 (tối đa nửa block)
 window.FAR_X_MIN = { normal: 4.0, hard: 4.5, asian: 5.0 }; // "Xa": lệch từ mức này -> 6.0, không vượt biên ±4.5
 const FAR_X_MAX = 6.0;
+// Nhịp 0.2s -> <0.5s: xác suất được lệch xa; phần còn lại (ngoài "gần") lệch vừa 2.25 -> 4.0
+window.MID_BEAT_FAR_CHANCE = { normal: 0.05, hard: 0.15, asian: 0.25 };
+const MID_X_MAX = 4.0;
 
 // Bốc X cho block thường: gần với xác suất nearChance, còn lại chắc chắn xa
-function pickNormalSpawnX(prevX, maxDeltaX, nearChance, farMin) {
-    const isNear = Math.random() < nearChance;
-    const minDist = isNear ? 0 : farMin;
-    const maxDist = isNear ? Math.min(NEAR_X_MAX, maxDeltaX) : FAR_X_MAX;
+function pickNormalSpawnX(prevX, maxDeltaX, nearChance, farMin, farChance = 1 - nearChance) {
+    const roll = Math.random();
+    const isNear = roll < nearChance;
+    const isMid = !isNear && roll >= nearChance + farChance;
+    const minDist = isNear ? 0 : (isMid ? NEAR_X_MAX : farMin);
+    const maxDist = isNear ? Math.min(NEAR_X_MAX, maxDeltaX) : (isMid ? MID_X_MAX : FAR_X_MAX);
 
     // Chỉ chọn hướng còn đủ chỗ trong biên ±4.5
     const dirs = [-1, 1].filter(d => 4.5 - d * prevX >= minDist);
@@ -1138,9 +1143,8 @@ function spawnTile(isFirst = false) {
             //  timeDiff        Normal   Hard    Asian
             //  < 0.08          thẳng    1/4     1/2
             //  0.08 - <0.15    1/4      1/2     1
-            //  0.15 - <0.25    1/2      1       1
-            //  0.25 - <0.30    1        thường  giữ logic Asian slot
-            //  >= 0.30         thường   thường  thường
+            //  0.15 - <0.20    1/2      1       1
+            //  >= 0.20         random   random  random
             if (timeDiff < 0.08) {
                 if (isAsianMode) fixedDeltaX = 0.5 * blockW;
                 else if (isHardMode) fixedDeltaX = 0.25 * blockW;
@@ -1149,13 +1153,11 @@ function spawnTile(isFirst = false) {
                 if (isAsianMode) fixedDeltaX = 1.0 * blockW;
                 else if (isHardMode) fixedDeltaX = 0.5 * blockW;
                 else if (isNormalDiff) fixedDeltaX = 0.25 * blockW;
-            } else if (timeDiff < 0.25) {
+            } else if (timeDiff < 0.20) {
                 if (isAsianMode || isHardMode) fixedDeltaX = 1.0 * blockW;
                 else if (isNormalDiff) fixedDeltaX = 0.5 * blockW;
-            } else if (timeDiff < 0.30) {
-                if (isNormalDiff) fixedDeltaX = 1.0 * blockW;
-                // Hard: logic bình thường; Asian: giữ logic Asian slot (xử lý ở nhánh random bên dưới)
             }
+            // Từ 0.2s: cả 3 độ khó dùng nhánh random bên dưới
         }
 
         if (fixedDeltaX !== null) {
@@ -1226,17 +1228,16 @@ function spawnTile(isFirst = false) {
                     tileX = prevX;
                 } else {
                     const isAsianMode = typeof window.AsianModeManager !== 'undefined' && window.AsianModeManager.isEnabled;
-                    const willSpawnFake = !isInForceStraightGroup && typeof window.FakeBlocksManager !== 'undefined' && window.FakeBlocksManager.willSpawnFakeForNextTile(isFirst, timeDiff, isTooClose, nextTimeDiff, isInForceStraightGroup);
-                    // Asian Mode không fake, nhịp 0.25s - <0.30s: luôn lệch xa (5-6)
-                    const isNoFakeInAsianMode = isAsianMode && !willSpawnFake && !isInitial16Blocks && (timeDiff >= 0.25 && timeDiff < 0.30);
-
-                    if (isNoFakeInAsianMode) {
-                        tileX = pickNormalSpawnX(prevX, maxDeltaX, 0, window.FAR_X_MIN.asian);
-                    } else if (!isEasyDiff && !isInitial16Blocks) {
+                    if (!isEasyDiff && !isInitial16Blocks) {
                         const chances = window.NEAR_X_CHANCE;
                         const nearChance = isAsianMode ? chances.asian : (isHardMode ? chances.hard : chances.normal);
                         const farMin = isAsianMode ? window.FAR_X_MIN.asian : (isHardMode ? window.FAR_X_MIN.hard : window.FAR_X_MIN.normal);
-                        tileX = pickNormalSpawnX(prevX, maxDeltaX, nearChance, farMin);
+                        let farChance;
+                        if (timeDiff >= 0.2 && timeDiff < 0.5) {
+                            const mid = window.MID_BEAT_FAR_CHANCE;
+                            farChance = isAsianMode ? mid.asian : (isHardMode ? mid.hard : mid.normal);
+                        }
+                        tileX = pickNormalSpawnX(prevX, maxDeltaX, nearChance, farMin, farChance);
                     } else {
                         // Easy / Relax / 16 block đầu: giữ logic cũ
                         const minX = Math.max(-4.5, prevX - maxDeltaX);
