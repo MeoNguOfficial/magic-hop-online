@@ -3,9 +3,120 @@
 // ============================================================
 
 (function () {
+    const SEASON_PREVIEW_THEMES = {
+        spring: {
+            sky: ['#14202a', '#3a343d'],
+            far: '#34433b',
+            near: '#26392f',
+            ground: '#1a2a23',
+            road: '#101923',
+            accent: '#ffc0da',
+            trunk: '#563a32',
+            foliage: ['#ed8fb9', '#ffc0d5', '#d2a0df']
+        },
+        summer: {
+            sky: ['#10283a', '#39736a'],
+            far: '#28604b',
+            near: '#26734a',
+            ground: '#1d4d34',
+            road: '#101b20',
+            accent: '#ffd36e',
+            trunk: '#59402a',
+            foliage: ['#398b4e', '#62aa4d', '#2f7542']
+        },
+        autumn: {
+            sky: ['#241b2a', '#74452b'],
+            far: '#70452d',
+            near: '#8a4c29',
+            ground: '#53321f',
+            road: '#1b1719',
+            accent: '#ffb65c',
+            trunk: '#503326',
+            foliage: ['#d87936', '#f0a642', '#ae4b32']
+        },
+        winter: {
+            sky: ['#101d32', '#38536b'],
+            far: '#59778c',
+            near: '#a8c1d0',
+            ground: '#7894a7',
+            road: '#162331',
+            accent: '#e7f6ff',
+            trunk: '#4a5360',
+            foliage: ['#7599aa', '#b6d2df', '#5c7d91']
+        }
+    };
+
+    function buildSeasonTreeMarkup(x, theme, variant) {
+        const foliage = theme.foliage[variant % theme.foliage.length];
+        if (theme === SEASON_PREVIEW_THEMES.winter) {
+            return `<g>
+                <path d="M${x} 88V49" stroke="${theme.trunk}" stroke-width="4" />
+                <path d="M${x} 25L${x - 18} 56H${x - 9}L${x - 25} 75H${x + 25}L${x + 9} 56H${x + 18}Z" fill="${foliage}" />
+                <path d="M${x - 10} 48L${x} 32L${x + 10} 48M${x - 17} 67L${x} 51L${x + 17} 67" fill="none" stroke="#edf8ff" stroke-width="2.2" stroke-linecap="round" />
+            </g>`;
+        }
+
+        const top = variant % 2 === 0 ? 48 : 54;
+        const radius = variant % 2 === 0 ? 15 : 12;
+        return `<g>
+            <path d="M${x} 89V${top + 8}" stroke="${theme.trunk}" stroke-width="4" />
+            <circle cx="${x}" cy="${top}" r="${radius}" fill="${foliage}" />
+            <circle cx="${x - 10}" cy="${top + 7}" r="${radius * 0.72}" fill="${theme.foliage[(variant + 1) % theme.foliage.length]}" />
+            <circle cx="${x + 10}" cy="${top + 7}" r="${radius * 0.72}" fill="${theme.foliage[(variant + 2) % theme.foliage.length]}" />
+            ${theme === SEASON_PREVIEW_THEMES.spring
+                ? `<circle cx="${x - 4}" cy="${top - 2}" r="2" fill="#fff1f7" /><circle cx="${x + 7}" cy="${top + 4}" r="1.7" fill="#fff1f7" />`
+                : ''}
+        </g>`;
+    }
+
+    function renderSeasonPreviews() {
+        document.querySelectorAll('[data-season-preview]').forEach((preview) => {
+            const season = preview.dataset.seasonPreview;
+            const theme = SEASON_PREVIEW_THEMES[season];
+            if (!theme) return;
+
+            const previewKind = preview.dataset.previewKind;
+            const treePositions = previewKind === 'environment'
+                ? [24, 76, 284, 336]
+                : [];
+            const trees = treePositions
+                .map((x, index) => buildSeasonTreeMarkup(x, theme, index))
+                .join('');
+            const sceneId = `season-preview-${season}-${previewKind}`;
+            const seasonalDetails = season === 'autumn'
+                ? `<path d="M76 25l4 4-4 4-4-4zM235 38l3 3-3 3-3-3z" fill="${theme.accent}" opacity=".8" />`
+                : season === 'winter'
+                    ? `<g fill="#eaf7ff" opacity=".8"><circle cx="72" cy="24" r="1.4" /><circle cx="122" cy="34" r="1" /><circle cx="255" cy="19" r="1.5" /><circle cx="300" cy="40" r="1" /></g>`
+                    : season === 'spring'
+                        ? `<g fill="${theme.accent}" opacity=".9"><circle cx="62" cy="32" r="1.5" /><circle cx="248" cy="26" r="1.2" /><circle cx="278" cy="43" r="1" /></g>`
+                        : `<path d="M282 15v20M272 25h20M275 18l14 14M289 18l-14 14" stroke="#ffe59a" stroke-width="1" opacity=".7" />`;
+
+            preview.innerHTML = `<svg class="block w-full h-full" viewBox="0 0 360 96" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                    <linearGradient id="${sceneId}-sky" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="${theme.sky[0]}" />
+                        <stop offset="1" stop-color="${theme.sky[1]}" />
+                    </linearGradient>
+                </defs>
+                <rect width="360" height="96" fill="url(#${sceneId}-sky)" />
+                <circle cx="286" cy="24" r="19" fill="${theme.accent}" opacity=".12" />
+                <circle cx="286" cy="24" r="9" fill="${theme.accent}" opacity=".85" />
+                <path d="M0 59Q48 42 94 56T188 55T282 52T360 57V96H0Z" fill="${theme.far}" />
+                <path d="M0 69Q72 56 142 68T276 64T360 68V96H0Z" fill="${theme.near}" />
+                ${trees}
+                <path d="M0 88Q84 79 150 86T360 83V96H0Z" fill="${theme.ground}" />
+                <path d="M146 61H214L302 96H58Z" fill="${theme.road}" />
+                <path d="M146 61L72 96M214 61L288 96" stroke="${theme.accent}" stroke-width="1.2" opacity=".65" />
+                <path d="M180 64V70M180 77V82M180 88V93" stroke="${theme.accent}" stroke-width="1.2" opacity=".55" />
+                ${seasonalDetails}
+            </svg>`;
+        });
+    }
+
     const PersonalizeManager = {
         init() {
             console.log("Personalize Manager initialized.");
+            renderSeasonPreviews();
 
             const radios = document.querySelectorAll('input[name="selected-bg-style"]');
             const ballColorRadios = document.querySelectorAll('input[name="selected-ball-color"]');

@@ -2102,6 +2102,52 @@
                                                 tưởng & luồng dữ liệu GPU siêu nhẹ.</p>
                                         </div>
                                     </label>
+
+                                    <!-- Seasonal backgrounds -->
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="season_spring">
+                                        <input type="radio" name="selected-bg-style" value="season_spring" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-pink-300/20 overflow-hidden"
+                                            data-season-preview="spring" data-preview-kind="background" aria-hidden="true"></div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-pink-200" data-i18n="bg_season_spring">Mùa Xuân</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="bg_season_spring_desc">Tông xanh non và sắc hoa dịu nhẹ.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="season_summer">
+                                        <input type="radio" name="selected-bg-style" value="season_summer" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-lime-300/20 overflow-hidden"
+                                            data-season-preview="summer" data-preview-kind="background" aria-hidden="true"></div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-lime-200" data-i18n="bg_season_summer">Mùa Hè</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="bg_season_summer_desc">Sắc xanh rực rỡ dưới nắng ấm.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="season_autumn">
+                                        <input type="radio" name="selected-bg-style" value="season_autumn" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-orange-300/20 overflow-hidden"
+                                            data-season-preview="autumn" data-preview-kind="background" aria-hidden="true"></div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-orange-200" data-i18n="bg_season_autumn">Mùa Thu</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="bg_season_autumn_desc">Tông vàng hổ phách và lá đỏ.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="season_winter">
+                                        <input type="radio" name="selected-bg-style" value="season_winter" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-sky-200/20 overflow-hidden"
+                                            data-season-preview="winter" data-preview-kind="background" aria-hidden="true"></div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-sky-100" data-i18n="bg_season_winter">Mùa Đông</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="bg_season_winter_desc">Không gian xanh băng tĩnh lặng.</p>
+                                        </div>
+                                    </label>
                                 </div>
                             </div>
                         </div>
@@ -2783,6 +2829,51 @@
                                                 class="w-2 h-2 rounded-full bg-cyan-400 scale-0 transition-transform duration-200">
                                             </div>
                                         </div>
+                                    </div>
+                                </label>
+                                <!-- Seasonal low-poly environments -->
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="season_spring">
+                                    <input type="radio" name="selected-environment" value="season_spring" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-pink-300/20 overflow-hidden"
+                                        data-season-preview="spring" data-preview-kind="environment" aria-hidden="true"></div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-cyan-400 transition-colors" data-i18n="env_season_spring">Rừng Hoa Xuân</span>
+                                        <span class="text-pink-300/70 text-[10px]">SPRING</span>
+                                    </div>
+                                </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="season_summer">
+                                    <input type="radio" name="selected-environment" value="season_summer" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-lime-300/20 overflow-hidden"
+                                        data-season-preview="summer" data-preview-kind="environment" aria-hidden="true"></div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-cyan-400 transition-colors" data-i18n="env_season_summer">Rừng Xanh Hè</span>
+                                        <span class="text-lime-300/70 text-[10px]">SUMMER</span>
+                                    </div>
+                                </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="season_autumn">
+                                    <input type="radio" name="selected-environment" value="season_autumn" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-orange-300/20 overflow-hidden"
+                                        data-season-preview="autumn" data-preview-kind="environment" aria-hidden="true"></div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-cyan-400 transition-colors" data-i18n="env_season_autumn">Rừng Lá Thu</span>
+                                        <span class="text-orange-300/70 text-[10px]">AUTUMN</span>
+                                    </div>
+                                </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="season_winter">
+                                    <input type="radio" name="selected-environment" value="season_winter" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-sky-200/20 overflow-hidden"
+                                        data-season-preview="winter" data-preview-kind="environment" aria-hidden="true"></div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-cyan-400 transition-colors" data-i18n="env_season_winter">Rừng Thông Tuyết</span>
+                                        <span class="text-sky-200/70 text-[10px]">WINTER</span>
                                     </div>
                                 </label>
                             </div>
