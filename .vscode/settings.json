@@ -1,5 +1,15 @@
 {
     "liveServer.settings.port": 9091,
+    "files.watcherExclude": {
+        "**/android/**": true,
+        "**/ios/**": true,
+        "**/www/**": true,
+        "**/dist-apk/**": true,
+        "**/dist-pc/**": true,
+        "**/src-tauri/target/**": true,
+        "**/scratch/**": true,
+        "**/read-only/**": true
+    },
     "liveServer.settings.ignoreFiles": [
         ".vscode/**",
         "node_modules/**",
