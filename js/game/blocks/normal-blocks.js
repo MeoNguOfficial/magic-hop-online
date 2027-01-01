@@ -729,13 +729,9 @@ function getTileFromPool(forceNew = false) {
 
         if (!cachedTileGeo) {
             const tileShape = createRoundedRectShape(tileWidth, tileLength, window.TILE_CORNER_RADIUS);
-            const bevelEnabled = currentBevelEnabled && (detailScale >= 0.3);
             const extrudeSettings = {
                 depth: currentTileThickness,
-                bevelEnabled: bevelEnabled,
-                bevelThickness: currentBevelThickness * Math.min(1.0, detailScale),
-                bevelSize: currentBevelSize * Math.min(1.0, detailScale),
-                bevelSegments: Math.max(0, Math.round(currentBevelSegments * detailScale)),
+                bevelEnabled: false,
                 curveSegments: window.getTileCurveSegments(currentGraphicsQuality, detailScale)
             };
             cachedTileGeo = new THREE.ExtrudeGeometry(tileShape, extrudeSettings);
@@ -851,8 +847,7 @@ function getTileFromPool(forceNew = false) {
         }
         const glowMesh = new THREE.Mesh(cachedGlowGeo, [capMaterial, window.globalTileGlowMatCyan]);
         glowMesh.name = "glowMesh";
-        const bevelOffset = (typeof currentBevelEnabled !== 'undefined' && currentBevelEnabled) ? currentBevelThickness : 0;
-        glowMesh.position.z = -currentTileThickness / 2 - bevelOffset - glowHeight / 2;
+        glowMesh.position.z = -currentTileThickness / 2 - glowHeight / 2;
         glowMesh.visible = isGlowEnabled();
         glowMesh.matrixAutoUpdate = false;
         glowMesh.updateMatrix();

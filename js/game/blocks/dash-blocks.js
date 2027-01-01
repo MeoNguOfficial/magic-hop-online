@@ -188,15 +188,11 @@ window.DashBlocksManager = {
         const tileShape = this.createRoundedRectShape(tileWidth, roundedLength, cornerR);
 
         const curveSegments = window.getTileCurveSegments(quality, dScale);
-        const bevelEnabled = (typeof currentBevelEnabled !== 'undefined' && currentBevelEnabled) && (dScale >= 0.3);
         const tileThickness = typeof currentTileThickness !== 'undefined' ? currentTileThickness : 0.5;
 
         const extrudeSettings = {
             depth: tileThickness,
-            bevelEnabled: bevelEnabled,
-            bevelThickness: (typeof currentBevelThickness !== 'undefined' ? currentBevelThickness : 0.1) * Math.min(1.0, dScale),
-            bevelSize: (typeof currentBevelSize !== 'undefined' ? currentBevelSize : 0.08) * Math.min(1.0, dScale),
-            bevelSegments: Math.max(0, Math.round((typeof currentBevelSegments !== 'undefined' ? currentBevelSegments : 1) * dScale)),
+            bevelEnabled: false,
             curveSegments: curveSegments
         };
 

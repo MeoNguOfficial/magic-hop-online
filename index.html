@@ -1853,6 +1853,27 @@
             <!-- Personalize Panel -->
             <div id="panel-personalize" class="hidden flex-1 p-6 bg-black/20 flex flex-col overflow-hidden">
                 <div class="flex-1 flex flex-col overflow-hidden max-w-3xl mx-auto w-full select-none">
+                    <div class="shrink-0 mb-3 rounded-xl border border-cyan-500/25 bg-[#050b18]/75 p-3">
+                        <label for="personalize-mix-preset"
+                            class="block text-[10px] font-bold text-cyan-300 uppercase tracking-widest font-orbitron mb-1"
+                            data-i18n="personalize_mix_preset">Suggested Mix Preset</label>
+                        <select id="personalize-mix-preset"
+                            class="w-full bg-[#030916] border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-gray-100 font-orbitron outline-none focus:border-cyan-400">
+                            <option value="" selected data-i18n="personalize_mix_choose">Choose a suggested mix...</option>
+                            <option value="season_spring" data-i18n="bg_season_spring">Spring</option>
+                            <option value="season_summer" data-i18n="bg_season_summer">Summer</option>
+                            <option value="season_autumn" data-i18n="bg_season_autumn">Autumn</option>
+                            <option value="season_winter" data-i18n="bg_season_winter">Winter</option>
+                            <option value="city_day" data-i18n="theme_city_day">City · Day</option>
+                            <option value="city_night" data-i18n="theme_city_night">City · Night</option>
+                            <option value="rice_green" data-i18n="theme_rice_green">Rice Field · Green</option>
+                            <option value="rice_ripe" data-i18n="theme_rice_ripe">Rice Field · Ripe</option>
+                            <option value="event_tet" data-i18n="theme_event_tet">Tết · Lunar New Year</option>
+                            <option value="event_valentine" data-i18n="theme_event_valentine">Valentine's Day</option>
+                            <option value="event_halloween" data-i18n="theme_event_halloween">Halloween</option>
+                        </select>
+                        <p class="text-[9px] text-gray-400 mt-1" data-i18n="personalize_mix_preset_desc">Choose a mix to apply its matching background and environment.</p>
+                    </div>
                     <!-- Personalize Tabs header (matching Settings panel) -->
                     <div
                         class="shrink-0 flex overflow-x-auto gap-2 mb-4 border-b border-cyan-500/20 pb-3 justify-start personalize-tabs-container select-none cursor-grab active:cursor-grabbing">
@@ -2168,6 +2189,47 @@
                                         <div class="flex flex-col gap-1">
                                             <span class="font-bold text-xs uppercase font-orbitron tracking-wider" style="color:#fde68a" data-i18n="theme_rice_ripe">Đồng lúa · Chín</span>
                                             <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="theme_rice_ripe_desc">Mùa lúa chín với sắc vàng ấm.</p>
+                                        </div>
+                                    </label>
+
+                                    <!-- Event backgrounds -->
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="event_tet">
+                                        <input type="radio" name="selected-bg-style" value="event_tet" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-red-300/20 overflow-hidden relative flex items-end justify-center" style="background:linear-gradient(#8f0f16,#ffb45a 55%,#c8231d 56%,#8f1212)">
+                                            <img src="resources/events/assets/tet/cay-dao.png" alt="" loading="lazy" decoding="async" class="h-full object-contain">
+                                            <span class="absolute top-2 left-2 text-[9px] text-amber-100 uppercase tracking-widest font-orbitron">Tết</span>
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-red-200" data-i18n="theme_event_tet">Tết · Năm mới</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="theme_event_tet_desc">Pháo hoa, đèn lồng và khung cảnh xuân rộn ràng.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="event_valentine">
+                                        <input type="radio" name="selected-bg-style" value="event_valentine" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-pink-300/20 overflow-hidden relative flex items-end justify-center" style="background:linear-gradient(#ff7fa8,#ffe3ec 55%,#f0689a 56%,#d94b80)">
+                                            <img src="resources/events/assets/valentine/cay-tim.png" alt="" loading="lazy" decoding="async" class="h-full object-contain">
+                                            <span class="absolute top-2 left-2 text-[9px] text-pink-50 uppercase tracking-widest font-orbitron">Love</span>
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-pink-200" data-i18n="theme_event_valentine">Lễ tình nhân</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="theme_event_valentine_desc">Bóng bay trái tim và hoa hồng trên nền trời hồng.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="event_halloween">
+                                        <input type="radio" name="selected-bg-style" value="event_halloween" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-orange-300/20 overflow-hidden relative flex items-end justify-center" style="background:linear-gradient(#130a2b,#7b2f7a 55%,#3a1d52 56%,#1a0b29)">
+                                            <img src="resources/events/assets/halloween/bi-ngo.png" alt="" loading="lazy" decoding="async" class="h-full object-contain">
+                                            <span class="absolute top-2 left-2 text-[9px] text-orange-100 uppercase tracking-widest font-orbitron">Spooky</span>
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-orange-200" data-i18n="theme_event_halloween">Halloween</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="theme_event_halloween_desc">Bí ngô, ma và bầu trời đêm trăng huyền bí.</p>
                                         </div>
                                     </label>
 
@@ -2819,6 +2881,72 @@
                                     <div class="flex items-center justify-between px-1">
                                         <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300" data-i18n="theme_rice_ripe">Đồng lúa · Chín</span>
                                         <span class="text-[10px]" style="color:rgba(252,211,77,.7)">RICE RIPE</span>
+                                    </div>
+                                </label>
+
+                                <!-- Event environments -->
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="event_tet">
+                                    <input type="radio" name="selected-environment" value="event_tet" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-red-300/20 overflow-hidden relative"
+                                        style="background:linear-gradient(#8f0f16 0%,#ffb45a 58%,#b51d21 59%,#581018 100%)">
+                                        <div class="absolute inset-x-0 bottom-0 h-[34%]" style="background:linear-gradient(#c8231d,#5c1016)"></div>
+                                        <svg class="absolute inset-0 w-full h-full" viewBox="0 0 240 96" preserveAspectRatio="none" aria-hidden="true">
+                                            <polygon points="108,46 132,46 164,96 76,96" fill="#141820" />
+                                            <path d="M108 46L76 96M132 46L164 96" stroke="#f4cf77" stroke-opacity=".65" />
+                                            <path d="M120 54V63M120 70V78M120 85V93" stroke="#f4cf77" stroke-opacity=".7" stroke-width="1.5" />
+                                        </svg>
+                                        <img src="resources/events/assets/tet/luy-tre.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 left-[2%] h-[72%] w-[22%] object-contain">
+                                        <img src="resources/events/assets/tet/cay-dao.png" alt="" loading="lazy" decoding="async" class="absolute bottom-[4%] right-[4%] h-[74%] w-[25%] object-contain">
+                                        <img src="resources/events/assets/tet/den-long.png" alt="" loading="lazy" decoding="async" class="absolute top-[4%] left-[39%] h-[44%] w-[10%] object-contain">
+                                    </div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-red-300 transition-colors" data-i18n="theme_event_tet">Tết · Năm mới</span>
+                                        <span class="text-red-300/70 text-[10px]">TẾT</span>
+                                    </div>
+                                </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="event_valentine">
+                                    <input type="radio" name="selected-environment" value="event_valentine" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-pink-300/20 overflow-hidden relative"
+                                        style="background:linear-gradient(#ff7fa8 0%,#ffe3ec 58%,#df6595 59%,#873055 100%)">
+                                        <div class="absolute inset-x-0 bottom-0 h-[34%]" style="background:linear-gradient(#f0689a,#873055)"></div>
+                                        <svg class="absolute inset-0 w-full h-full" viewBox="0 0 240 96" preserveAspectRatio="none" aria-hidden="true">
+                                            <polygon points="108,46 132,46 164,96 76,96" fill="#171820" />
+                                            <path d="M108 46L76 96M132 46L164 96" stroke="#ffc2d4" stroke-opacity=".65" />
+                                            <path d="M120 54V63M120 70V78M120 85V93" stroke="#ffc2d4" stroke-opacity=".7" stroke-width="1.5" />
+                                        </svg>
+                                        <img src="resources/events/assets/valentine/bui-hoa-hong.png" alt="" loading="lazy" decoding="async" class="absolute bottom-[3%] left-[3%] h-[38%] w-[25%] object-contain">
+                                        <img src="resources/events/assets/valentine/cay-tim.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 right-[4%] h-[72%] w-[23%] object-contain">
+                                        <img src="resources/events/assets/valentine/bong-bay-tim.png" alt="" loading="lazy" decoding="async" class="absolute top-[3%] left-[24%] h-[51%] w-[12%] object-contain">
+                                    </div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-pink-300 transition-colors" data-i18n="theme_event_valentine">Lễ tình nhân</span>
+                                        <span class="text-pink-300/70 text-[10px]">LOVE</span>
+                                    </div>
+                                </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="event_halloween">
+                                    <input type="radio" name="selected-environment" value="event_halloween" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-orange-300/20 overflow-hidden relative"
+                                        style="background:linear-gradient(#130a2b 0%,#7b2f7a 58%,#39204d 59%,#160d25 100%)">
+                                        <div class="absolute inset-x-0 bottom-0 h-[34%]" style="background:linear-gradient(#3a1d52,#160d25)"></div>
+                                        <svg class="absolute inset-0 w-full h-full" viewBox="0 0 240 96" preserveAspectRatio="none" aria-hidden="true">
+                                            <polygon points="108,46 132,46 164,96 76,96" fill="#11131b" />
+                                            <path d="M108 46L76 96M132 46L164 96" stroke="#ff9a45" stroke-opacity=".6" />
+                                            <path d="M120 54V63M120 70V78M120 85V93" stroke="#ff9a45" stroke-opacity=".7" stroke-width="1.5" />
+                                        </svg>
+                                        <img src="resources/events/assets/halloween/cay-kho.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 left-[2%] h-[72%] w-[23%] object-contain">
+                                        <img src="resources/events/assets/halloween/bi-ngo.png" alt="" loading="lazy" decoding="async" class="absolute bottom-[3%] right-[9%] h-[28%] w-[14%] object-contain">
+                                        <img src="resources/events/assets/halloween/con-ma.png" alt="" loading="lazy" decoding="async" class="absolute top-[12%] right-[28%] h-[38%] w-[12%] object-contain">
+                                        <img src="resources/events/assets/halloween/con-doi.png" alt="" loading="lazy" decoding="async" class="absolute top-[10%] left-[35%] h-[20%] w-[15%] object-contain">
+                                    </div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-orange-300 transition-colors" data-i18n="theme_event_halloween">Halloween</span>
+                                        <span class="text-orange-300/70 text-[10px]">SPOOKY</span>
                                     </div>
                                 </label>
 
@@ -5477,6 +5605,7 @@
                     "resources/city/city-bg.js",
                     "resources/rice/rice-responsive/rice-data.js",
                     "resources/rice/rice-responsive/rice-bg.js",
+                    "resources/events/event-bg.js",
                     "js/core/config.js",
                     "js/services/api.js",
                     "js/core/beatmap-format.js",

@@ -16,7 +16,11 @@
     const AD_DURATION_SEC = 60;
     const AD_CLOSE_APPEAR_SEC = 5;
     const AD_REWARD_SEC = 10;
-    const AD_IMAGE_URL = 'resources/last-chance-ad.png';
+    const AD_IMAGE_URLS = [
+        'resources/last-chance-ad.png',
+        'resources/last-chance-ad-2.webp',
+        'resources/last-chance-ad-3.webp'
+    ];
     const OVERLAY_ID = 'last-chance-overlay';
 
     function tr(key, fallback, vars) {
@@ -341,7 +345,7 @@
 
         const img = document.createElement('img');
         img.className = 'lc-ad-img';
-        img.src = AD_IMAGE_URL;
+        img.src = AD_IMAGE_URLS[Math.floor(Math.random() * AD_IMAGE_URLS.length)];
         img.alt = 'Last Chance Ad';
 
         const hud = document.createElement('div');

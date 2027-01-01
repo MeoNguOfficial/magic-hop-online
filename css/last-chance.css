@@ -352,3 +352,17 @@
     font-size: 38px;
     text-shadow: 0 0 20px rgba(52, 211, 153, 0.95);
 }
+
+body.lang-vi #last-chance-overlay,
+body.lang-vi #last-chance-overlay .lc-btn-ad,
+body.lang-vi #last-chance-overlay .lc-btn-skip,
+body.lang-vi #last-chance-overlay .lc-subtitle,
+body.lang-vi #last-chance-overlay .lc-ad-wrap,
+body.lang-vi #last-chance-overlay .lc-ad-warn-desc {
+    font-family: 'Montserrat', sans-serif !important;
+}
+
+body.lang-vi #ad-transition .lc-ad-wrap,
+body.lang-vi #ad-transition .lc-ad-wrap * {
+    font-family: 'Montserrat', sans-serif !important;
+}

@@ -2386,7 +2386,7 @@ const SEASON_ENVIRONMENT_PRESETS = {
     season_spring: { assetDirectory: 'xuan' },
     season_summer: { assetDirectory: 'he' },
     season_autumn: { assetDirectory: 'thu' },
-    season_winter: { assetDirectory: 'dong' }
+    season_winter: { assetDirectory: 'dong', treeBoundaryGap: 6.0 }
 };
 
 let seasonalEnvironmentGroup = null;
@@ -2408,6 +2408,9 @@ const SEASONAL_TREE_VIEW_DISTANCE = 160;
 const SEASONAL_TREE_NEAR_LOD_DISTANCE = 72;
 const SEASONAL_TREE_FADE_END_DISTANCE = 108;
 const SEASONAL_TREE_BOUNDARY_X = 6.75;
+const SEASONAL_TREE_BOUNDARY_GAP = 4.0;
+let seasonalTreeBoundaryGap = SEASONAL_TREE_BOUNDARY_GAP;
+const SEASONAL_GRASS_BOUNDARY_GAP = 1.0;
 const SEASONAL_GRASS_ROW_COUNT = 96;
 
 let themedBackgroundHost = null;
@@ -2423,7 +2426,10 @@ const THEMED_BACKGROUND_STYLES = {
     city_day: { kind: 'city', style: 'day', fog: 0x7ca9cc },
     city_night: { kind: 'city', style: 'night', fog: 0x11152f },
     rice_green: { kind: 'rice', style: 'lua-xanh', fog: 0x3596c8 },
-    rice_ripe: { kind: 'rice', style: 'lua-chin', fog: 0x8fb6c5 }
+    rice_ripe: { kind: 'rice', style: 'lua-chin', fog: 0x8fb6c5 },
+    event_tet: { kind: 'event', style: 'tet', fog: 0x8f0f16 },
+    event_valentine: { kind: 'event', style: 'valentine', fog: 0x9f4b69 },
+    event_halloween: { kind: 'event', style: 'halloween', fog: 0x25133a }
 };
 
 function isThemedBackground(style) {
@@ -2557,13 +2563,17 @@ function updateThemedBackground(style) {
 
     if (themedBackgroundKind !== config.kind) {
         if (themedBackgroundInstance) themedBackgroundInstance.destroy();
-        themedBackgroundInstance = config.kind === 'city'
-            ? window.CityBG(themedBackgroundHost, config.style)
-            : window.RiceBG(themedBackgroundHost, config.style, {
+        if (config.kind === 'city') {
+            themedBackgroundInstance = window.CityBG(themedBackgroundHost, config.style);
+        } else if (config.kind === 'rice') {
+            themedBackgroundInstance = window.RiceBG(themedBackgroundHost, config.style, {
                 base: new URL('resources/rice/rice-responsive/assets/', document.baseURI).href,
                 clumpColumnStep: 1.0,
                 clumpRowStep: 0.44
             });
+        } else {
+            themedBackgroundInstance = window.EventBG(themedBackgroundHost, config.style);
+        }
         themedBackgroundKind = config.kind;
     } else {
         themedBackgroundInstance.set(config.style);
@@ -2847,7 +2857,7 @@ function addInstanceOpacityShader(material, cacheKey) {
     return material;
 }
 
-function createSeasonalEnvironment(groundY) {
+function createSeasonalEnvironment(groundY, treeBoundaryGap) {
     const treeCount = 96;
     const grassCount = SEASONAL_GRASS_ROW_COUNT * 2;
     const recycleZ = (z, cameraZ) => z > cameraZ + 50
@@ -2900,7 +2910,7 @@ function createSeasonalEnvironment(groundY) {
         const z = recycleZ(rowStartZ - row * rowSpacing + Math.random() * 12, cameraZ);
         const scale = isSmallTree ? 0.62 + Math.random() * 0.2 : 0.68 + Math.random() * 0.32;
         const height = (isSmallTree ? 5 : 8.5) * scale;
-        const x = side * (SEASONAL_TREE_BOUNDARY_X + height * 0.5 + 1.75 + Math.random() * 0.75);
+        const x = side * (SEASONAL_TREE_BOUNDARY_X + height * 0.5 + treeBoundaryGap + Math.random() * 0.75);
         seasonalTreeData.push({
             x,
             z,
@@ -2930,7 +2940,7 @@ function createSeasonalEnvironment(groundY) {
         const z = recycleZ(60 - row * (1100 / SEASONAL_GRASS_ROW_COUNT) + Math.random() * 3, cameraZ);
         const isSmallGrass = row % 4 === 1;
         const height = isSmallGrass ? 2.4 + Math.random() * 0.4 : 3.6 + Math.random() * 0.8;
-        const x = side * (SEASONAL_TREE_BOUNDARY_X + height * 0.88 + 0.35 + Math.random() * 0.5);
+        const x = side * (SEASONAL_TREE_BOUNDARY_X + height * 0.88 + SEASONAL_GRASS_BOUNDARY_GAP + Math.random() * 0.5);
         seasonalGrassData.push({
             x,
             z,
@@ -2957,6 +2967,7 @@ function createSeasonalEnvironment(groundY) {
     );
     seasonalEnvironmentGroup.visible = false;
     scene.add(seasonalEnvironmentGroup);
+    seasonalTreeBoundaryGap = treeBoundaryGap;
 }
 
 function updateSeasonalEnvironmentAssets(assetDirectory) {
@@ -3003,8 +3014,19 @@ function updateSeasonalEnvironmentAssets(assetDirectory) {
 }
 
 function updateSeasonalEnvironment(preset, groundY) {
+    const targetTreeBoundaryGap = preset.treeBoundaryGap ?? SEASONAL_TREE_BOUNDARY_GAP;
     if (!seasonalEnvironmentGroup) {
-        createSeasonalEnvironment(groundY);
+        createSeasonalEnvironment(groundY, targetTreeBoundaryGap);
+    } else if (seasonalTreeBoundaryGap !== targetTreeBoundaryGap) {
+        const gapDelta = targetTreeBoundaryGap - seasonalTreeBoundaryGap;
+        const cameraZ = camera ? camera.position.z : 15;
+        seasonalTreeData.forEach((tree, index) => {
+            tree.x += Math.sign(tree.x) * gapDelta;
+            updateSeasonalTreeInstance(index, cameraZ);
+        });
+        seasonalTreeBigMesh.instanceMatrix.needsUpdate = true;
+        seasonalTreeSmallMesh.instanceMatrix.needsUpdate = true;
+        seasonalTreeBoundaryGap = targetTreeBoundaryGap;
     }
     updateSeasonalEnvironmentAssets(preset.assetDirectory);
     seasonalEnvironmentGroup.visible = true;
@@ -3046,7 +3068,40 @@ const THEMED_ENVIRONMENT_ASSETS = {
     city_day: { kind: 'city', folder: 'resources/city/assets/ngay' },
     city_night: { kind: 'city', folder: 'resources/city/assets/dem' },
     rice_green: { kind: 'rice', crop: 'he-lua-xanh' },
-    rice_ripe: { kind: 'rice', crop: 'thu-lua-chin' }
+    rice_ripe: { kind: 'rice', crop: 'thu-lua-chin' },
+    event_tet: { kind: 'event', theme: 'tet' },
+    event_valentine: { kind: 'event', theme: 'valentine' },
+    event_halloween: { kind: 'event', theme: 'halloween' }
+};
+const THEMED_ENVIRONMENT_BOUNDARY_GAP = 1.2;
+const THEMED_ENVIRONMENT_OUTWARD_OFFSET = 0.6;
+
+const EVENT_ENVIRONMENT_PROPS = {
+    tet: [
+        { file: 'luy-tre.png', height: 10, aspect: 150 / 262, distance: 12 },
+        { file: 'cay-mai.png', height: 11.5, aspect: 220 / 262, distance: 13 },
+        { file: 'cay-dao.png', height: 11.5, aspect: 220 / 262, distance: 13 },
+        { file: 'cay-neu.png', height: 10, aspect: 130 / 330, distance: 10 },
+        { file: 'banh-chung.png', height: 1.8, aspect: 110 / 90, distance: 8.5 },
+        { file: 'bao-li-xi.png', height: 2.5, aspect: 70 / 100, distance: 9 },
+        { file: 'banh-tet.png', height: 1.8, aspect: 130 / 70, distance: 8.5 },
+        { file: 'dua-hau.png', height: 2, aspect: 100 / 90, distance: 9 },
+        { file: 'den-long.png', height: 4.5, aspect: 90 / 150, distance: 10, yOffset: 3.5 },
+        { file: 'phao.png', height: 5.5, aspect: 80 / 200, distance: 10, yOffset: 3.5 }
+    ],
+    valentine: [
+        { file: 'cay-tim.png', height: 11, aspect: 200 / 250, distance: 12 },
+        { file: 'hop-qua.png', height: 2.5, aspect: 1, distance: 8.5 },
+        { file: 'bui-hoa-hong.png', height: 4, aspect: 150 / 96, distance: 10 },
+        { file: 'bong-bay-tim.png', height: 4.5, aspect: 120 / 200, distance: 9.5, yOffset: 4 }
+    ],
+    halloween: [
+        { file: 'cay-kho.png', height: 11, aspect: 220 / 262, distance: 12 },
+        { file: 'bia-mo.png', height: 3, aspect: 90 / 110, distance: 9 },
+        { file: 'bi-ngo.png', height: 2.5, aspect: 120 / 100, distance: 8.5 },
+        { file: 'con-ma.png', height: 3, aspect: 90 / 110, distance: 10, yOffset: 2 },
+        { file: 'con-doi.png', height: 2.5, aspect: 120 / 60, distance: 10, yOffset: 4.5 }
+    ]
 };
 
 const CITY_ENVIRONMENT_PROPS = [
@@ -3084,7 +3139,7 @@ function disposeThemedEnvironmentGroup() {
     themedEnvironmentStyle = null;
 }
 
-function createThemedEnvironmentInstances(group, materialCache, textureEntries, groundY, cameraZ) {
+function createThemedEnvironmentInstances(group, materialCache, textureEntries, groundY, cameraZ, extraOutwardOffset = 0) {
     textureEntries.forEach((instances, path) => {
         instances.sort((first, second) => first.z - second.z);
         const material = new THREE.MeshBasicMaterial({
@@ -3109,19 +3164,19 @@ function createThemedEnvironmentInstances(group, materialCache, textureEntries, 
 
         instances.forEach((instance, index) => {
             const side = Math.sign(instance.x) || 1;
-            const x = side * Math.max(
+            const x = side * (Math.max(
                 Math.abs(instance.x),
-                SEASONAL_TREE_BOUNDARY_X + (instance.width / 2) + 0.45
-            );
-            const y = groundY + instance.height / 2;
+                SEASONAL_TREE_BOUNDARY_X + (instance.width / 2) + THEMED_ENVIRONMENT_BOUNDARY_GAP
+            ) + THEMED_ENVIRONMENT_OUTWARD_OFFSET + extraOutwardOffset);
+            const y = groundY + instance.height / 2 + (instance.yOffset || 0);
             themedEnvironmentDummy.position.set(x, y, instance.z);
             themedEnvironmentDummy.rotation.set(0, 0, 0);
-            themedEnvironmentDummy.scale.set(instance.width, instance.height, 1);
+            themedEnvironmentDummy.scale.set(instance.width * (instance.flipX ? -1 : 1), instance.height, 1);
             themedEnvironmentDummy.updateMatrix();
             mesh.setMatrixAt(index, themedEnvironmentDummy.matrix);
             const opacity = seasonalEnvironmentFadeOpacity(cameraZ - instance.z);
             opacityAttribute.setX(index, opacity);
-            instanceData.push({ x, y, z: instance.z, width: instance.width, height: instance.height, opacity });
+            instanceData.push({ x, y, z: instance.z, width: instance.width, height: instance.height, opacity, flipX: instance.flipX });
         });
 
         mesh.instanceMatrix.needsUpdate = true;
@@ -3172,13 +3227,15 @@ function updateThemedEnvironment(style, groundY) {
             : z;
         const environmentTextures = new Map();
 
-        const addEnvironmentInstance = (path, height, aspect, x, z) => {
+        const addEnvironmentInstance = (path, height, aspect, x, z, yOffset = 0, flipX = false) => {
             if (!environmentTextures.has(path)) environmentTextures.set(path, []);
             environmentTextures.get(path).push({
                 x,
                 z,
                 height,
-                width: height * aspect
+                width: height * aspect,
+                yOffset,
+                flipX
             });
         };
 
@@ -3195,9 +3252,11 @@ function updateThemedEnvironment(style, groundY) {
                         prop.height,
                         prop.aspect,
                         x,
-                        z
+                        z,
+                        0,
+                        prop.file === 'den-duong.png' && side > 0
                     );
-                } else {
+                } else if (config.kind === 'rice') {
                     const cropFile = row % 3 === 0 ? `${config.crop}-bui-to.png` : `${config.crop}-bui-nho.png`;
                     const cropHeight = row % 3 === 0 ? 4.2 : 2.5;
                     const cropPath = `resources/rice/rice-assets/${cropFile}`;
@@ -3222,6 +3281,17 @@ function updateThemedEnvironment(style, groundY) {
                             z
                         );
                     }
+                } else {
+                    const props = EVENT_ENVIRONMENT_PROPS[config.theme];
+                    const prop = props[(row + sideIndex * 3) % props.length];
+                    addEnvironmentInstance(
+                        `resources/events/assets/${config.theme}/${prop.file}`,
+                        prop.height,
+                        prop.aspect,
+                        side * (prop.distance + (row % 3) * 0.35),
+                        z,
+                        prop.yOffset || 0
+                    );
                 }
             }
         }
@@ -3231,7 +3301,8 @@ function updateThemedEnvironment(style, groundY) {
             materialCache,
             environmentTextures,
             groundY,
-            cameraZ
+            cameraZ,
+            config.kind === 'city' ? 1.0 : 0
         );
         themedEnvironmentGroup.userData.themedMaterials = Array.from(materialCache.values());
         scene.add(themedEnvironmentGroup);
@@ -3302,6 +3373,7 @@ function resetEnvironmentPositions() {
         seasonalTreeData = [];
         seasonalGrassData = [];
         seasonalTreeAssetSeason = null;
+        seasonalTreeBoundaryGap = SEASONAL_TREE_BOUNDARY_GAP;
         seasonalSpriteInstanceGeometries.forEach((geometry) => geometry.dispose());
         seasonalSpriteInstanceGeometries = [];
         if (seasonalSpriteGeometry) {
@@ -3348,7 +3420,7 @@ function recycleEnvironmentObjects(cameraZ) {
                     const opacityAttribute = object.geometry.getAttribute('instanceOpacity');
                     object.userData.instances.forEach((instance, index) => {
                         themedEnvironmentDummy.position.set(instance.x, instance.y, instance.z);
-                        themedEnvironmentDummy.scale.set(instance.width, instance.height, 1);
+                        themedEnvironmentDummy.scale.set(instance.width * (instance.flipX ? -1 : 1), instance.height, 1);
                         themedEnvironmentDummy.updateMatrix();
                         object.setMatrixAt(index, themedEnvironmentDummy.matrix);
                         opacityAttribute.setX(index, instance.opacity);
@@ -6101,7 +6173,7 @@ function performLastChanceRevive(snapshot) {
 
     // Hiện màn hình Tap To Play/Resume chuẩn của game (chỉ chạy tiếp khi người chơi nhấn)
     if (typeof showTapToOverlay === 'function') {
-        showTapToOverlay('resume');
+        showTapToOverlay('revive');
     } else {
         resumeGame();
     }
@@ -7885,7 +7957,7 @@ function showTapToOverlay(type = 'start') {
         setCb('qs-shockwaves', typeof shockwavesEnabled !== 'undefined' ? shockwavesEnabled : true);
 
         quickSettingsPanel.classList.add('translate-y-full');
-        if (type !== 'start') {
+        if (type === 'revive') {
             if (quickSettingsBtn) {
                 quickSettingsBtn.style.display = 'none';
                 quickSettingsBtn.style.opacity = '0';

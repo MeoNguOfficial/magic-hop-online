@@ -127,6 +127,7 @@
             const ballColorRadios = document.querySelectorAll('input[name="selected-ball-color"]');
             const ballPatternRadios = document.querySelectorAll('input[name="selected-ball-pattern"]');
             const environmentRadios = document.querySelectorAll('input[name="selected-environment"]');
+            const mixPresetSelect = document.getElementById('personalize-mix-preset');
             const pulseStyleRadios = document.querySelectorAll('input[name="selected-pulse-style"]');
             const pulseCards = document.querySelectorAll('.bp-card[data-pulse-style]');
             const boundaryParticleStyleRadios = document.querySelectorAll('input[name="selected-boundary-particle-style"]');
@@ -365,6 +366,39 @@
                 (val) => { selectedEnvironment = val; window.selectedEnvironment = val; },
                 () => { if (typeof window.updateEnvironment === 'function') window.updateEnvironment(); }
             );
+
+            const mixPresets = {
+                season_spring: ['season_spring', 'season_spring'],
+                season_summer: ['season_summer', 'season_summer'],
+                season_autumn: ['season_autumn', 'season_autumn'],
+                season_winter: ['season_winter', 'season_winter'],
+                city_day: ['city_day', 'city_day'],
+                city_night: ['city_night', 'city_night'],
+                rice_green: ['rice_green', 'rice_green'],
+                rice_ripe: ['rice_ripe', 'rice_ripe'],
+                event_tet: ['event_tet', 'event_tet'],
+                event_valentine: ['event_valentine', 'event_valentine'],
+                event_halloween: ['event_halloween', 'event_halloween']
+            };
+            if (mixPresetSelect && !mixPresetSelect._personalizeBound) {
+                mixPresetSelect._personalizeBound = true;
+                mixPresetSelect.addEventListener('change', () => {
+                    const preset = mixPresets[mixPresetSelect.value];
+                    if (!preset) return;
+
+                    const backgroundRadio = Array.from(radios).find(radio => radio.value === preset[0]);
+                    const environmentRadio = Array.from(environmentRadios).find(radio => radio.value === preset[1]);
+                    if (!backgroundRadio || !environmentRadio) {
+                        console.error(`[Personalize] Missing background or environment option for mix "${mixPresetSelect.value}".`);
+                        return;
+                    }
+
+                    backgroundRadio.checked = true;
+                    backgroundRadio.dispatchEvent(new Event('change', { bubbles: true }));
+                    environmentRadio.checked = true;
+                    environmentRadio.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            }
 
             const bindStyleGroup = (cards, radioList, datasetKey, currentValue, storageKey, setGlobal, onApply, fallbackDefault) => {
                 cards.forEach(card => {

@@ -392,10 +392,10 @@ window.updateFpsSyncUI = updateFpsSyncUI;
 // Thông số hình khối theo từng mức đồ hoạ
 const QUALITY_PRESETS = new Map([
     ['simple', { thickness: 0.05, bevel: false, bevelThickness: 0, bevelSize: 0, segments: 0, glow: 0, curve: 1 }],
-    ['hd', { thickness: 0.15, bevel: true, bevelThickness: 0.03, bevelSize: 0.015, segments: 1, glow: 0.75, curve: 6 }],
-    ['fhd', { thickness: 0.2, bevel: true, bevelThickness: 0.05, bevelSize: 0.025, segments: 2, glow: 1.5, curve: 12 }],
-    ['qhd', { thickness: 0.25, bevel: true, bevelThickness: 0.07, bevelSize: 0.035, segments: 3, glow: 1.75, curve: 18 }],
-    ['uhd', { thickness: 0.3, bevel: true, bevelThickness: 0.1, bevelSize: 0.05, segments: 4, glow: 2.0, curve: 24 }]
+    ['hd', { thickness: 0.15, bevel: false, bevelThickness: 0, bevelSize: 0, segments: 0, glow: 0.75, curve: 6 }],
+    ['fhd', { thickness: 0.2, bevel: false, bevelThickness: 0, bevelSize: 0, segments: 0, glow: 1.5, curve: 12 }],
+    ['qhd', { thickness: 0.25, bevel: false, bevelThickness: 0, bevelSize: 0, segments: 0, glow: 1.75, curve: 18 }],
+    ['uhd', { thickness: 0.3, bevel: false, bevelThickness: 0, bevelSize: 0, segments: 0, glow: 2.0, curve: 24 }]
 ]);
 
 /**
@@ -1529,10 +1529,6 @@ function applySettings() {
             diamondShockwavePool.length = 0;
         }
 
-        const initialDetailScale = typeof tileDetailScale !== 'undefined' ? parseFloat(tileDetailScale) : 1.0;
-        const initialBevelEnabled = currentBevelEnabled && (initialDetailScale >= 0.3);
-        const initialBevelThickness = initialBevelEnabled ? currentBevelThickness * Math.min(1.0, initialDetailScale) : 0;
-
         surfaceY = currentTileThickness / 2;
         minFloor = surfaceY + ballRadius;
 
@@ -1543,14 +1539,9 @@ function applySettings() {
             const baseCurve = QUALITY_PRESETS.get(currentGraphicsQuality)?.curve ?? 12;
 
             const detailScale = typeof tileDetailScale !== 'undefined' ? tileDetailScale : 1.0;
-            const bevelEnabled = currentBevelEnabled && (detailScale >= 0.3);
-
             const extrudeSettings = {
                 depth: currentTileThickness,
-                bevelEnabled: bevelEnabled,
-                bevelThickness: currentBevelThickness * Math.min(1.0, detailScale),
-                bevelSize: currentBevelSize * Math.min(1.0, detailScale),
-                bevelSegments: Math.max(0, Math.round(currentBevelSegments * detailScale)),
+                bevelEnabled: false,
                 curveSegments: Math.max(1, Math.round(baseCurve * detailScale))
             };
             cachedTileGeo = new THREE.ExtrudeGeometry(tileShape, extrudeSettings);
@@ -1635,9 +1626,8 @@ function applySettings() {
                             }
                         }
                     }
-                    const bevelOffset = ((typeof currentBevelEnabled !== 'undefined' && currentBevelEnabled) ? currentBevelThickness : 0);
                     if (glow && glow.position) {
-                        glow.position.z = -currentTileThickness / 2 - bevelOffset - glowHeight / 2;
+                        glow.position.z = -currentTileThickness / 2 - glowHeight / 2;
                     }
                 } else {
                     if (glow) {

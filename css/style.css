@@ -118,6 +118,14 @@ html, body {
 .neon-glow-cyan { text-shadow: 0 0 10px rgba(0, 255, 255, 0.8), 0 0 20px rgba(0, 255, 255, 0.4); }
 .neon-glow-pink { text-shadow: 0 0 10px rgba(255, 0, 255, 0.8), 0 0 20px rgba(255, 0, 255, 0.4); }
 
+body.lang-vi #game-toast-container > div,
+body.lang-vi #cyber-modal-window,
+body.lang-vi #cyber-modal-window *,
+body.lang-vi #dynamic-cyber-modal,
+body.lang-vi #dynamic-cyber-modal * {
+    font-family: 'Montserrat', sans-serif !important;
+}
+
 .song-option {
     width: 100%;
     padding: 1rem;
@@ -1035,6 +1043,18 @@ body.disable-animations #music-progress-bar {
     contain: layout style;
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
+    -webkit-text-stroke: 1.5px #020617;
+    paint-order: stroke fill;
+}
+
+#combo-ui {
+    -webkit-text-stroke: 1.2px #020617;
+    paint-order: stroke fill;
+}
+
+#autoplay-indicator {
+    -webkit-text-stroke: 1px #020617;
+    paint-order: stroke fill;
 }
 
 #combo-ui-wrapper {

@@ -16,22 +16,26 @@ window.AutoplayManager = {
 
     _pickDashOffset: function (minOff, maxOff, centerChance) {
         if (Math.random() < centerChance) {
-            return (Math.random() - 0.5) * 0.14;
+            return (Math.random() - 0.5) * 0.3;
         }
         const sign = Math.random() < 0.5 ? -1 : 1;
         return sign * (minOff + Math.random() * (maxOff - minOff));
+    },
+
+    _pickNaturalLandingOffset: function () {
+        return (Math.random() - 0.5) * 2.0;
     },
 
     _initDashNoise: function (tile) {
         if (!tile || !tile.userData) return;
         const ud = tile.userData;
 
-        // 85% xác suất lệch hẳn khỏi tâm, 15% đi gần tâm
+        // Natural autoplay should land off-center often, but keep the drift safely inside the tile.
         if (ud.autoNoise === undefined) {
-            ud.autoNoise = this._pickDashOffset(0.16, 0.45, 0.15);
+            ud.autoNoise = this._pickDashOffset(0.35, 0.82, 0.2);
         }
         if (ud.dashExitNoise === undefined) {
-            ud.dashExitNoise = this._pickDashOffset(0.16, 0.45, 0.15);
+            ud.dashExitNoise = this._pickDashOffset(0.35, 0.82, 0.2);
         }
         // Điểm uốn giữa thân dash để đường lướt không bị thẳng đuột
         if (ud.dashMidNoise === undefined) {
@@ -41,8 +45,8 @@ window.AutoplayManager = {
                 const bendDir = Math.abs(avg) > 0.22
                     ? -Math.sign(avg)
                     : (Math.random() < 0.5 ? -1 : 1);
-                const rawMid = avg + bendDir * (0.28 + Math.random() * 0.35);
-                ud.dashMidNoise = Math.max(-0.48, Math.min(0.48, rawMid));
+                const rawMid = avg + bendDir * (0.25 + Math.random() * 0.3);
+                ud.dashMidNoise = Math.max(-0.65, Math.min(0.65, rawMid));
             } else {
                 ud.dashMidNoise = avg;
             }
@@ -165,7 +169,7 @@ window.AutoplayManager = {
                     if (isNextDash) {
                         this._initDashNoise(nextTile);
                     } else if (nextTile.userData.autoNoise === undefined) {
-                        nextTile.userData.autoNoise = (Math.random() - 0.5) * 1.2;
+                        nextTile.userData.autoNoise = this._pickNaturalLandingOffset();
                     }
                 }
 
@@ -196,8 +200,18 @@ window.AutoplayManager = {
                     progress = Math.min(1.0, Math.max(0.0, jumpElapsedTime / flightTime));
                 }
 
-                // Dùng nội suy Cosine Smooth Step cho chuyển động tự nhiên, không giật
-                const smoothProgress = isNat ? (0.5 - 0.5 * Math.cos(progress * Math.PI)) : progress;
+                let naturalProgress = progress;
+                if (isNat && typeof flightTime !== 'undefined' && flightTime > 0) {
+                    const speed = typeof gameSpeed !== 'undefined' ? Math.max(1, gameSpeed) : 1;
+                    const round = typeof activeRoundCount !== 'undefined' ? Math.max(0, activeRoundCount) : 0;
+                    const speedDifficulty = Math.max(0, (speed - 3.1) / 3);
+                    const roundDifficulty = Math.max(0, (round - 10) / 10);
+                    const reactionLag = 0.22 * Math.min(1, Math.max(speedDifficulty, roundDifficulty));
+                    naturalProgress = Math.max(0, progress - reactionLag);
+                }
+
+                // Natural mode has a small reaction lag that becomes more noticeable at higher speeds.
+                const smoothProgress = isNat ? (0.5 - 0.5 * Math.cos(naturalProgress * Math.PI)) : progress;
                 this._result.targetX = startX + (endX - startX) * smoothProgress;
             } else if (currentTile) {
                 const isCurrentDash = currentTile.userData && currentTile.userData.isDashTile;
