@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="skyFill" x1="0" y1="0" x2="0" y2="300" gradientUnits="userSpaceOnUse"><stop offset="0.0" stop-color="#4eaef9"/><stop offset="0.2" stop-color="#57b4fa"/><stop offset="0.4" stop-color="#64bcf9"/><stop offset="0.6" stop-color="#76c8fa"/><stop offset="0.8" stop-color="#93dafc"/><stop offset="0.907" stop-color="#a5e3fc"/></linearGradient>
+    <linearGradient id="groundFill" x1="0" y1="280.1" x2="0" y2="1080" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6ead44"/><stop offset="1" stop-color="#65a74b"/></linearGradient>
+  </defs>
+  <rect id="sky" width="1920" height="1080" fill="url(#skyFill)"/>
+  <image id="clouds" href="assets/spring/clouds.webp" x="0" y="0" width="1920" height="288"/>
+  <image id="accents" href="assets/spring/accents.webp" x="87" y="55" width="1374" height="226"/>
+  <image id="land" href="assets/spring/land.webp" x="0" y="217" width="1920" height="265"/>
+  <path id="ground" d="M -442.2 1029.3 A 1399.8 749.2 0 0 1 2357.4 1029.3 L 2357.4 1300 L -442.2 1300 Z" fill="url(#groundFill)"/>
+  <path id="outline" d="M -442.2 1029.3 A 1399.8 749.2 0 0 1 2357.4 1029.3" fill="none" stroke="#010e00" stroke-width="3"/>
+  <image id="tree-left" href="assets/spring/tree-left.webp" x="0" y="0" width="939" height="306"/>
+  <image id="decor-right" href="assets/spring/decor-right.webp" x="1526" y="0" width="394" height="268"/>
+</svg>

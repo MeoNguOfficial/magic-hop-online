@@ -546,38 +546,18 @@ function shiftCoordinateOrigin(offsetZ) {
         blueprintGrid.position.z += offsetZ;
     }
 
-    if (cityInstancedMesh) {
-        for (let i = 0; i < cityInstancedMesh.count; i++) {
-            cityInstancedMesh.instanceMatrix.array[i * 16 + 14] += offsetZ;
-            if (window.cityWireframeInstancedMesh) {
-                window.cityWireframeInstancedMesh.instanceMatrix.array[i * 16 + 14] += offsetZ;
-            }
-        }
-        cityInstancedMesh.instanceMatrix.needsUpdate = true;
-        if (window.cityWireframeInstancedMesh) {
-            window.cityWireframeInstancedMesh.instanceMatrix.needsUpdate = true;
-        }
+    if (themedEnvironmentGroup) {
+        themedEnvironmentGroup.position.z += offsetZ;
     }
 
-    if (riceFieldInstancedMesh) {
-        for (let i = 0; i < riceFieldInstancedMesh.count; i++) {
-            riceFieldInstancedMesh.instanceMatrix.array[i * 16 + 14] += offsetZ;
+    if (seasonalEnvironmentGroup) {
+        seasonalEnvironmentGroup.position.z += offsetZ;
+        for (let i = 0; i < seasonalTreeData.length; i++) {
+            seasonalTreeData[i].z += offsetZ;
         }
-        riceFieldInstancedMesh.instanceMatrix.needsUpdate = true;
-    }
-
-    if (riceGroundPlane) {
-        riceGroundPlane.position.z += offsetZ;
-    }
-
-    if (seasonalTreeTrunks && seasonalTreeCanopies) {
-        for (let i = 0; i < seasonalTreeTrunks.count; i++) {
-            const zIndex = i * 16 + 14;
-            seasonalTreeTrunks.instanceMatrix.array[zIndex] += offsetZ;
-            seasonalTreeCanopies.instanceMatrix.array[zIndex] += offsetZ;
+        for (let i = 0; i < seasonalGrassData.length; i++) {
+            seasonalGrassData[i].z += offsetZ;
         }
-        seasonalTreeTrunks.instanceMatrix.needsUpdate = true;
-        seasonalTreeCanopies.instanceMatrix.needsUpdate = true;
     }
 
     lastEnvironmentRecycleZ += offsetZ;
@@ -807,7 +787,9 @@ function onWindowResize() {
     camera.updateProjectionMatrix();
     renderer.setSize(width, height);
 
-    if (SEASON_BACKGROUND_SCENES[selectedBackground]) {
+    if (isThemedBackground(selectedBackground)) {
+        resizeThemedBackground();
+    } else if (SEASON_BACKGROUND_NAMES[selectedBackground]) {
         drawSeasonalBackground(selectedBackground);
     }
 
@@ -2226,52 +2208,75 @@ const SEASON_BACKGROUND_COLORS = {
     season_winter: 0x0a1728
 };
 
-const SEASON_BACKGROUND_SCENES = {
-    season_spring: {
-        sky: ['#14202a', '#3a343d'],
-        far: '#34433b',
-        near: '#26392f',
-        ground: '#1a2a23',
-        accent: '#ffc0da',
-        detail: '#ffe6f0',
-        weather: 'petals'
-    },
-    season_summer: {
-        sky: ['#10283a', '#39736a'],
-        far: '#28604b',
-        near: '#26734a',
-        ground: '#1d4d34',
-        accent: '#ffd36e',
-        detail: '#d9f4d0',
-        weather: 'sun'
-    },
-    season_autumn: {
-        sky: ['#241b2a', '#74452b'],
-        far: '#70452d',
-        near: '#8a4c29',
-        ground: '#53321f',
-        accent: '#ffb65c',
-        detail: '#e8793a',
-        weather: 'leaves'
-    },
-    season_winter: {
-        sky: ['#101d32', '#38536b'],
-        far: '#59778c',
-        near: '#a8c1d0',
-        ground: '#7894a7',
-        accent: '#e7f6ff',
-        detail: '#d8efff',
-        weather: 'snow'
-    }
+const SEASON_BACKGROUND_NAMES = {
+    season_spring: 'spring',
+    season_summer: 'summer',
+    season_autumn: 'autumn',
+    season_winter: 'winter'
 };
 
 let seasonalBackgroundCanvas = null;
 let seasonalBackgroundContext = null;
 let seasonalBackgroundTexture = null;
+const seasonalBackgroundImages = Object.create(null);
+const seasonalBackgroundImageLoads = new Set();
+const seasonalBackgroundImageErrors = new Set();
+const seasonalBackgroundRedrawsScheduled = new Set();
+
+function scheduleSeasonalBackgroundRedraw(season) {
+    const backgroundKey = `season_${season}`;
+    if (selectedBackground !== backgroundKey || seasonalBackgroundRedrawsScheduled.has(season)) return;
+
+    seasonalBackgroundRedrawsScheduled.add(season);
+    requestAnimationFrame(() => {
+        seasonalBackgroundRedrawsScheduled.delete(season);
+        if (selectedBackground === backgroundKey) {
+            drawSeasonalBackground(backgroundKey);
+        }
+    });
+}
+
+function getSeasonalBackgroundImage(season, layer) {
+    const imageKey = `${season}/${layer}`;
+    if (seasonalBackgroundImages[imageKey] || seasonalBackgroundImageErrors.has(imageKey)) {
+        return seasonalBackgroundImages[imageKey] || null;
+    }
+    if (seasonalBackgroundImageLoads.has(imageKey)) return null;
+
+    seasonalBackgroundImageLoads.add(imageKey);
+    const image = new Image();
+    image.onload = () => {
+        seasonalBackgroundImageLoads.delete(imageKey);
+        seasonalBackgroundImages[imageKey] = image;
+        scheduleSeasonalBackgroundRedraw(season);
+    };
+    image.onerror = (error) => {
+        seasonalBackgroundImageLoads.delete(imageKey);
+        seasonalBackgroundImageErrors.add(imageKey);
+        console.error(`[Seasonal BG] Failed to load ${image.src}`, error);
+        scheduleSeasonalBackgroundRedraw(season);
+    };
+    image.src = `resources/seasons/assets/${season}/${layer}.webp`;
+    return null;
+}
 
 function drawSeasonalBackground(backgroundKey) {
-    const theme = SEASON_BACKGROUND_SCENES[backgroundKey];
-    if (!theme) return;
+    const season = SEASON_BACKGROUND_NAMES[backgroundKey];
+    const theme = season && window.SEASON_THEMES && window.SEASON_THEMES[season];
+    if (!theme) {
+        console.error(`[Seasonal BG] Missing theme data for "${backgroundKey}".`);
+        return;
+    }
+
+    Object.keys(theme.layers).forEach((layer) => getSeasonalBackgroundImage(season, layer));
+    const pendingPrefix = `${season}/`;
+    let hasPendingImages = false;
+    for (const imageKey of seasonalBackgroundImageLoads) {
+        if (imageKey.startsWith(pendingPrefix)) {
+            hasPendingImages = true;
+            break;
+        }
+    }
 
     if (!seasonalBackgroundCanvas) {
         seasonalBackgroundCanvas = document.createElement('canvas');
@@ -2289,139 +2294,288 @@ function drawSeasonalBackground(backgroundKey) {
         }
     }
 
-    const aspect = renderer && renderer.domElement.clientHeight
-        ? renderer.domElement.clientWidth / renderer.domElement.clientHeight
-        : window.innerWidth / window.innerHeight;
-    seasonalBackgroundCanvas.width = aspect >= 1
-        ? 1024
-        : Math.max(512, Math.round(1024 * aspect));
-    seasonalBackgroundCanvas.height = aspect >= 1
-        ? Math.max(512, Math.round(1024 / aspect))
-        : 1024;
+    const viewWidth = renderer && renderer.domElement.clientWidth
+        ? renderer.domElement.clientWidth
+        : window.innerWidth;
+    const viewHeight = renderer && renderer.domElement.clientHeight
+        ? renderer.domElement.clientHeight
+        : window.innerHeight;
+    // Keep interim uploads small while the seasonal layers are still loading.
+    const maxTextureWidth = hasPendingImages ? 640 : 1920;
+    const maxTextureHeight = hasPendingImages ? 360 : 1080;
+    const outputScale = Math.min(1, maxTextureWidth / viewWidth, maxTextureHeight / viewHeight);
+    const width = Math.max(1, Math.round(viewWidth * outputScale));
+    const height = Math.max(1, Math.round(viewHeight * outputScale));
+    if (seasonalBackgroundCanvas.width !== width) seasonalBackgroundCanvas.width = width;
+    if (seasonalBackgroundCanvas.height !== height) seasonalBackgroundCanvas.height = height;
 
     const ctx = seasonalBackgroundContext;
-    const width = seasonalBackgroundCanvas.width;
-    const height = seasonalBackgroundCanvas.height;
-    const point = (x, y) => [x * width, y * height];
+    const scale = Math.max(width / 1920, Math.min(height / 1080, 1) * 0.5);
+    const scaleX = height > width ? Math.min(scale, width / 1400) : scale;
+    const mid = (width - 1920 * scaleX) / 2;
+    const offsetY = height > width ? Math.max(0, height * 0.338 - theme.arc.top * scale) : 0;
+    const centerX = (x) => mid + x * scaleX;
+    const leftX = (x) => x * scaleX;
+    const rightX = (x) => width - (1920 - x) * scaleX;
+    const drawLayer = (key, positionX, layerScale = scale, layerOffsetY = offsetY, layerScaleX = layerScale) => {
+        const bounds = theme.layers[key];
+        if (!bounds) return;
+        const image = getSeasonalBackgroundImage(season, key);
+        if (!image) return;
+        const [x, y, layerWidth, layerHeight] = bounds;
+        ctx.drawImage(
+            image,
+            positionX(x),
+            layerOffsetY + y * layerScale,
+            layerWidth * layerScaleX,
+            layerHeight * layerScale
+        );
+    };
 
-    const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, theme.sky[0]);
-    sky.addColorStop(0.7, theme.sky[1]);
-    sky.addColorStop(1, theme.ground);
+    const sky = ctx.createLinearGradient(0, 0, 0, 300 * scale + offsetY);
+    theme.sky.forEach(([stop, color]) => sky.addColorStop(stop, color));
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
-    const [sunX, sunY] = point(0.76, 0.29);
-    const sunRadius = height * 0.045;
-    const glow = ctx.createRadialGradient(sunX, sunY, sunRadius * 0.2, sunX, sunY, height * 0.24);
-    glow.addColorStop(0, `${theme.accent}55`);
-    glow.addColorStop(1, `${theme.accent}00`);
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.fillStyle = theme.accent;
-    ctx.globalAlpha = 0.88;
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    if (theme.weather === 'sun') {
-        ctx.strokeStyle = theme.accent;
-        ctx.lineWidth = Math.max(1, height * 0.002);
-        ctx.globalAlpha = 0.34;
-        for (let ray = 0; ray < 8; ray++) {
-            const angle = (ray / 8) * Math.PI * 2;
-            ctx.beginPath();
-            ctx.moveTo(
-                sunX + Math.cos(angle) * sunRadius * 1.28,
-                sunY + Math.sin(angle) * sunRadius * 1.28
-            );
-            ctx.lineTo(
-                sunX + Math.cos(angle) * sunRadius * 1.7,
-                sunY + Math.sin(angle) * sunRadius * 1.7
-            );
-            ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
+    drawLayer('clouds', centerX, scale, offsetY, scaleX);
+    drawLayer('accents', centerX, scale, offsetY, scaleX);
+    if (theme.layers.sun) {
+        drawLayer('sun', height > width ? rightX : centerX, scale, 0, height > width ? scale : scaleX);
     }
+    drawLayer('land', centerX, scale, offsetY, scaleX);
 
-    ctx.fillStyle = theme.far;
+    const { cx, top, rx, ry } = theme.arc;
+    const groundX = mid + cx * scaleX;
+    const groundY = top * scale + offsetY;
+    const radiusX = rx * scaleX;
+    const radiusY = ry * scale;
+    const bottom = Math.max(height, groundY + radiusY) + 5;
+    const ground = ctx.createLinearGradient(0, groundY, 0, height);
+    ground.addColorStop(0, theme.ground[0]);
+    ground.addColorStop(1, theme.ground[1]);
     ctx.beginPath();
-    ctx.moveTo(0, height * 0.35);
-    ctx.bezierCurveTo(width * 0.18, height * 0.27, width * 0.28, height * 0.41, width * 0.47, height * 0.32);
-    ctx.bezierCurveTo(width * 0.67, height * 0.23, width * 0.81, height * 0.39, width, height * 0.3);
-    ctx.lineTo(width, height);
-    ctx.lineTo(0, height);
+    ctx.moveTo(groundX - radiusX, groundY + radiusY);
+    ctx.ellipse(groundX, groundY + radiusY, radiusX, radiusY, 0, Math.PI, 0);
+    ctx.lineTo(groundX + radiusX, bottom);
+    ctx.lineTo(groundX - radiusX, bottom);
     ctx.closePath();
+    ctx.fillStyle = ground;
     ctx.fill();
 
-    ctx.fillStyle = theme.near;
     ctx.beginPath();
-    ctx.moveTo(0, height * 0.51);
-    ctx.bezierCurveTo(width * 0.2, height * 0.41, width * 0.33, height * 0.57, width * 0.53, height * 0.47);
-    ctx.bezierCurveTo(width * 0.73, height * 0.38, width * 0.87, height * 0.54, width, height * 0.45);
-    ctx.lineTo(width, height);
-    ctx.lineTo(0, height);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(groundX - radiusX, groundY + radiusY);
+    ctx.ellipse(groundX, groundY + radiusY, radiusX, radiusY, 0, Math.PI, 0);
+    ctx.strokeStyle = theme.outline;
+    ctx.lineWidth = Math.max(1.5, theme.outlineWidth * scale);
+    ctx.stroke();
 
-    ctx.fillStyle = theme.ground;
-    ctx.globalAlpha = 0.72;
-    ctx.fillRect(0, height * 0.84, width, height * 0.16);
-    ctx.globalAlpha = 1;
-
-    const details = {
-        petals: [[0.17, 0.31], [0.29, 0.42], [0.56, 0.26], [0.88, 0.43], [0.67, 0.48]],
-        sun: [[0.16, 0.25], [0.35, 0.35], [0.57, 0.24], [0.9, 0.39]],
-        leaves: [[0.14, 0.38], [0.3, 0.27], [0.51, 0.41], [0.88, 0.3], [0.7, 0.47]],
-        snow: [[0.13, 0.25], [0.3, 0.41], [0.48, 0.29], [0.64, 0.43], [0.91, 0.2], [0.82, 0.51]]
-    }[theme.weather];
-
-    ctx.fillStyle = theme.detail;
-    ctx.globalAlpha = 0.76;
-    details.forEach(([x, y], index) => {
-        const [detailX, detailY] = point(x, y);
-        if (theme.weather === 'leaves') {
-            ctx.save();
-            ctx.translate(detailX, detailY);
-            ctx.rotate(index * 0.72);
-            ctx.beginPath();
-            ctx.ellipse(0, 0, height * 0.012, height * 0.006, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        } else if (theme.weather === 'petals') {
-            ctx.beginPath();
-            ctx.ellipse(detailX, detailY, height * 0.007, height * 0.004, index * 0.6, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (theme.weather === 'snow') {
-            ctx.beginPath();
-            ctx.arc(detailX, detailY, height * (index % 2 ? 0.003 : 0.0045), 0, Math.PI * 2);
-            ctx.fill();
-        } else {
-            ctx.globalAlpha = 0.35;
-            ctx.beginPath();
-            ctx.arc(detailX, detailY, height * 0.012, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.globalAlpha = 0.76;
-        }
-    });
-    ctx.globalAlpha = 1;
+    drawLayer('tree-left', leftX, Math.min(scale, width * 0.7 / 1000), 0);
+    const decorScale = height > width ? scale * 0.8 : scale;
+    const decorBounds = theme.layers['decor-right'];
+    let decorOffsetY = 0;
+    if (height > width && decorBounds[1] > 10) {
+        const dx = Math.min(1, Math.abs(width - decorBounds[2] * decorScale / 2 - groundX) / radiusX);
+        decorOffsetY = groundY + radiusY * (1 - Math.sqrt(1 - dx * dx)) + 8 * decorScale
+            - (decorBounds[1] + decorBounds[3]) * decorScale;
+    }
+    drawLayer('decor-right', rightX, decorScale, decorOffsetY);
     seasonalBackgroundTexture.needsUpdate = true;
 }
 
 const SEASON_ENVIRONMENT_PRESETS = {
-    season_spring: { foliageShape: 'round', foliageColors: [0xffa8c8, 0xffc2d7, 0xe9a8ff, 0xffd0e0] },
-    season_summer: { foliageShape: 'round', foliageColors: [0x2d9b50, 0x46b85f, 0x238443, 0x63bd4f] },
-    season_autumn: { foliageShape: 'round', foliageColors: [0xd87524, 0xe89b32, 0xb84d2a, 0xf0b23d] },
-    season_winter: { foliageShape: 'pine', foliageColors: [0xc6e8f4, 0xe7f5ff, 0xa9d2e8, 0xf3f8ff] }
+    season_spring: { assetDirectory: 'xuan' },
+    season_summer: { assetDirectory: 'he' },
+    season_autumn: { assetDirectory: 'thu' },
+    season_winter: { assetDirectory: 'dong' }
 };
 
 let seasonalEnvironmentGroup = null;
-let seasonalTreeTrunks = null;
-let seasonalTreeCanopies = null;
-let seasonalFoliageSphereGeometry = null;
-let seasonalFoliagePineGeometry = null;
+let themedEnvironmentGroup = null;
+let themedEnvironmentStyle = null;
+let themedEnvironmentDummy = null;
+const themedEnvironmentTextureCache = new Map();
+let seasonalTreeBigMesh = null;
+let seasonalTreeSmallMesh = null;
+let seasonalGrassBigMesh = null;
+let seasonalGrassSmallMesh = null;
+let seasonalTreeDummy = null;
+let seasonalTreeData = [];
+let seasonalGrassData = [];
+let seasonalSpriteGeometry = null;
+let seasonalSpriteInstanceGeometries = [];
+let seasonalTreeAssetSeason = null;
+const SEASONAL_TREE_VIEW_DISTANCE = 160;
+const SEASONAL_TREE_NEAR_LOD_DISTANCE = 72;
+const SEASONAL_TREE_FADE_END_DISTANCE = 108;
+const SEASONAL_TREE_BOUNDARY_X = 6.75;
+const SEASONAL_GRASS_ROW_COUNT = 96;
+
+let themedBackgroundHost = null;
+let themedBackgroundObserver = null;
+let themedBackgroundInstance = null;
+let themedBackgroundKind = null;
+let themedBackgroundStyle = null;
+let themedBackgroundCanvas = null;
+let themedBackgroundTexture = null;
+let themedBackgroundRenderVersion = 0;
+
+const THEMED_BACKGROUND_STYLES = {
+    city_day: { kind: 'city', style: 'day', fog: 0x7ca9cc },
+    city_night: { kind: 'city', style: 'night', fog: 0x11152f },
+    rice_green: { kind: 'rice', style: 'lua-xanh', fog: 0x3596c8 },
+    rice_ripe: { kind: 'rice', style: 'lua-chin', fog: 0x8fb6c5 }
+};
+
+function isThemedBackground(style) {
+    return Object.prototype.hasOwnProperty.call(THEMED_BACKGROUND_STYLES, style);
+}
+
+function ensureThemedBackgroundRenderer() {
+    if (themedBackgroundHost) return;
+
+    themedBackgroundHost = document.createElement('div');
+    themedBackgroundHost.style.cssText = 'position:fixed;left:-10000px;top:0;display:block;overflow:hidden;pointer-events:none;';
+    document.body.appendChild(themedBackgroundHost);
+    themedBackgroundCanvas = document.createElement('canvas');
+    themedBackgroundCanvas.width = 1;
+    themedBackgroundCanvas.height = 1;
+    themedBackgroundTexture = new THREE.CanvasTexture(themedBackgroundCanvas);
+    themedBackgroundTexture.minFilter = THREE.LinearFilter;
+    themedBackgroundTexture.magFilter = THREE.LinearFilter;
+    if (THREE.SRGBColorSpace) themedBackgroundTexture.colorSpace = THREE.SRGBColorSpace;
+
+    themedBackgroundObserver = new MutationObserver(renderThemedBackgroundTexture);
+    themedBackgroundObserver.observe(themedBackgroundHost, { childList: true, subtree: true });
+}
+
+function renderThemedBackgroundTexture() {
+    if (!themedBackgroundHost || !themedBackgroundCanvas) return;
+    const sourceSvg = themedBackgroundHost.querySelector('svg');
+    if (!sourceSvg) return;
+
+    const width = Math.max(1, themedBackgroundHost.clientWidth);
+    const height = Math.max(1, themedBackgroundHost.clientHeight);
+    const scale = Math.min(1, 1920 / width, 1080 / height);
+    const canvasWidth = Math.max(1, Math.round(width * scale));
+    const canvasHeight = Math.max(1, Math.round(height * scale));
+    if (themedBackgroundCanvas.width !== canvasWidth || themedBackgroundCanvas.height !== canvasHeight) {
+        themedBackgroundCanvas.width = canvasWidth;
+        themedBackgroundCanvas.height = canvasHeight;
+    }
+
+    const svg = sourceSvg.cloneNode(true);
+    svg.setAttribute('width', String(width));
+    svg.setAttribute('height', String(height));
+    const imageUrls = Array.from(svg.querySelectorAll('image'))
+        .map((image) => image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href'))
+        .filter(Boolean);
+    const renderVersion = ++themedBackgroundRenderVersion;
+
+    Promise.all(Array.from(new Set(imageUrls), (url) => new Promise((resolve) => {
+        const image = new Image();
+        image.onload = () => {
+            const imageCanvas = document.createElement('canvas');
+            imageCanvas.width = image.naturalWidth;
+            imageCanvas.height = image.naturalHeight;
+            const context = imageCanvas.getContext('2d');
+            if (!context) {
+                console.error(`[Background] Could not embed image ${url}: 2D context unavailable.`);
+                resolve([url, null]);
+                return;
+            }
+            context.drawImage(image, 0, 0);
+            try {
+                resolve([url, imageCanvas.toDataURL('image/png')]);
+            } catch (error) {
+                console.error(`[Background] Could not embed image ${url}.`, error);
+                resolve([url, null]);
+            }
+        };
+        image.onerror = () => {
+            console.error(`[Background] Failed to load image ${url}`);
+            resolve([url, null]);
+        };
+        image.src = url;
+    }))).then((loadedImages) => {
+        if (renderVersion !== themedBackgroundRenderVersion) return;
+        const embeddedImages = new Map(loadedImages);
+
+        svg.querySelectorAll('image').forEach((imageElement) => {
+            const url = imageElement.getAttribute('href')
+                || imageElement.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+            const dataUrl = embeddedImages.get(url);
+            if (dataUrl) {
+                imageElement.setAttribute('href', dataUrl);
+                imageElement.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+            } else {
+                imageElement.remove();
+            }
+        });
+        const objectUrl = URL.createObjectURL(new Blob(
+            [new XMLSerializer().serializeToString(svg)],
+            { type: 'image/svg+xml;charset=utf-8' }
+        ));
+        const image = new Image();
+        image.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            if (renderVersion !== themedBackgroundRenderVersion) return;
+            const context = themedBackgroundCanvas.getContext('2d');
+            if (!context) {
+                console.error('[Background] Could not create a 2D context for the themed background.');
+                return;
+            }
+            context.clearRect(0, 0, canvasWidth, canvasHeight);
+            context.drawImage(image, 0, 0, canvasWidth, canvasHeight);
+            themedBackgroundTexture.needsUpdate = true;
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            console.error('[Background] Could not render the themed background SVG.');
+        };
+        image.src = objectUrl;
+    }).catch((error) => {
+        console.error('[Background] Failed to render themed background.', error);
+    });
+}
+
+function resizeThemedBackground() {
+    if (!themedBackgroundHost || !themedBackgroundInstance) return;
+    themedBackgroundRenderVersion++;
+    themedBackgroundHost.style.width = `${Math.max(1, window.innerWidth)}px`;
+    themedBackgroundHost.style.height = `${Math.max(1, window.innerHeight)}px`;
+    themedBackgroundInstance.set(themedBackgroundStyle);
+}
+
+function updateThemedBackground(style) {
+    const config = THEMED_BACKGROUND_STYLES[style];
+    if (!config) return false;
+
+    themedBackgroundRenderVersion++;
+    ensureThemedBackgroundRenderer();
+    themedBackgroundHost.style.width = `${Math.max(1, window.innerWidth)}px`;
+    themedBackgroundHost.style.height = `${Math.max(1, window.innerHeight)}px`;
+
+    if (themedBackgroundKind !== config.kind) {
+        if (themedBackgroundInstance) themedBackgroundInstance.destroy();
+        themedBackgroundInstance = config.kind === 'city'
+            ? window.CityBG(themedBackgroundHost, config.style)
+            : window.RiceBG(themedBackgroundHost, config.style, {
+                base: new URL('resources/rice/rice-responsive/assets/', document.baseURI).href,
+                clumpColumnStep: 1.0,
+                clumpRowStep: 0.44
+            });
+        themedBackgroundKind = config.kind;
+    } else {
+        themedBackgroundInstance.set(config.style);
+    }
+
+    themedBackgroundStyle = config.style;
+    scene.background = themedBackgroundTexture;
+    targetBgColor.setHex(config.fog);
+    currentBgColor.copy(targetBgColor);
+    applyFogAndClearColor(currentBgColor);
+    return true;
+}
 
 function updateBackgroundStyle() {
     if (!camera) return;
@@ -2430,8 +2584,24 @@ function updateBackgroundStyle() {
         ledBoardMesh.visible = (selectedBackground === 'led_board');
     }
 
+    if (isThemedBackground(selectedBackground)) {
+        updateThemedBackground(selectedBackground);
+        return;
+    }
+
+    if (themedBackgroundInstance) {
+        themedBackgroundRenderVersion++;
+        themedBackgroundInstance.destroy();
+        themedBackgroundInstance = null;
+        themedBackgroundKind = null;
+    }
+    if (themedBackgroundTexture && scene.background === themedBackgroundTexture) {
+        scene.background = null;
+    }
+
     const seasonBgColor = SEASON_BACKGROUND_COLORS[selectedBackground];
     if (seasonBgColor !== undefined) {
+        scene.background = null;
         drawSeasonalBackground(selectedBackground);
         scene.background = seasonalBackgroundTexture;
         targetBgColor.setHex(seasonBgColor);
@@ -2487,72 +2657,356 @@ function updateBackgroundStyle() {
 }
 window.updateBackgroundStyle = updateBackgroundStyle;
 
-function createSeasonalEnvironment(groundY) {
-    const count = 48;
-    const rowSpacing = 46;
-    const trunkGeometry = new THREE.CylinderGeometry(0.32, 0.48, 4.2, 5);
-    seasonalFoliageSphereGeometry = new THREE.IcosahedronGeometry(2.6, 0);
-    seasonalFoliagePineGeometry = new THREE.ConeGeometry(2.8, 5.2, 5);
+function updateSeasonalTreeInstance(index, cameraZ) {
+    const tree = seasonalTreeData[index];
+    const distance = cameraZ - tree.z;
+    tree.visible = distance >= 0 && distance <= SEASONAL_TREE_VIEW_DISTANCE;
+    tree.sizeLod = distance > SEASONAL_TREE_NEAR_LOD_DISTANCE ? 'far' : 'near';
+    const height = tree.height * seasonalEnvironmentDistanceScale(distance);
+    const opacity = seasonalEnvironmentFadeOpacity(distance);
+    tree.renderedHeight = height;
+    const mesh = tree.isSmallTree ? seasonalTreeSmallMesh : seasonalTreeBigMesh;
+    mesh.geometry.getAttribute('instanceOpacity').setX(index, opacity);
+    mesh.geometry.getAttribute('instanceOpacity').needsUpdate = true;
+    tree.opacity = opacity;
 
-    seasonalEnvironmentGroup = new THREE.Group();
-    seasonalTreeTrunks = new THREE.InstancedMesh(
-        trunkGeometry,
-        new THREE.MeshBasicMaterial({ color: 0x765034 }),
-        count
+    seasonalTreeDummy.position.set(
+        tree.x,
+        tree.groundY + height / 2,
+        tree.z - seasonalEnvironmentGroup.position.z
     );
-    seasonalTreeCanopies = new THREE.InstancedMesh(
-        seasonalFoliageSphereGeometry,
-        new THREE.MeshBasicMaterial({ color: 0xffffff }),
-        count
+    seasonalTreeDummy.rotation.set(0, 0, 0);
+    seasonalTreeDummy.scale.set(
+        tree.visible && !tree.isSmallTree ? height : 0,
+        tree.visible && !tree.isSmallTree ? height : 0,
+        1
     );
+    seasonalTreeDummy.updateMatrix();
+    seasonalTreeBigMesh.setMatrixAt(index, seasonalTreeDummy.matrix);
 
-    const dummy = new THREE.Object3D();
-    const cameraZ = camera ? camera.position.z : 15;
-    for (let i = 0; i < count; i++) {
-        const side = i % 2 === 0 ? 1 : -1;
-        const row = Math.floor(i / 2);
-        let z = 90 - row * rowSpacing + Math.random() * 12;
-        if (z > cameraZ + 50) {
-            z -= Math.ceil((z - (cameraZ + 50)) / 1100) * 1100;
+    seasonalTreeDummy.scale.set(
+        tree.visible && tree.isSmallTree ? height : 0,
+        tree.visible && tree.isSmallTree ? height : 0,
+        1
+    );
+    seasonalTreeDummy.updateMatrix();
+    seasonalTreeSmallMesh.setMatrixAt(index, seasonalTreeDummy.matrix);
+}
+
+function updateSeasonalGrassInstance(index, cameraZ) {
+    const grass = seasonalGrassData[index];
+    const distance = cameraZ - grass.z;
+    grass.visible = distance >= 0 && distance <= SEASONAL_TREE_VIEW_DISTANCE;
+    grass.sizeLod = distance > SEASONAL_TREE_NEAR_LOD_DISTANCE ? 'far' : 'near';
+    const height = grass.height * seasonalEnvironmentDistanceScale(distance);
+    const opacity = seasonalEnvironmentFadeOpacity(distance);
+    grass.renderedHeight = height;
+    const mesh = grass.isSmallGrass ? seasonalGrassSmallMesh : seasonalGrassBigMesh;
+    mesh.geometry.getAttribute('instanceOpacity').setX(index, opacity);
+    mesh.geometry.getAttribute('instanceOpacity').needsUpdate = true;
+    grass.opacity = opacity;
+
+    seasonalTreeDummy.position.set(
+        grass.x,
+        grass.groundY + height / 2,
+        grass.z - seasonalEnvironmentGroup.position.z
+    );
+    seasonalTreeDummy.rotation.set(0, 0, 0);
+    seasonalTreeDummy.scale.set(
+        grass.visible && !grass.isSmallGrass ? height : 0,
+        grass.visible && !grass.isSmallGrass ? height : 0,
+        1
+    );
+    seasonalTreeDummy.updateMatrix();
+    seasonalGrassBigMesh.setMatrixAt(index, seasonalTreeDummy.matrix);
+
+    seasonalTreeDummy.scale.set(
+        grass.visible && grass.isSmallGrass ? height : 0,
+        grass.visible && grass.isSmallGrass ? height : 0,
+        1
+    );
+    seasonalTreeDummy.updateMatrix();
+    seasonalGrassSmallMesh.setMatrixAt(index, seasonalTreeDummy.matrix);
+}
+
+function seasonalEnvironmentDistanceScale(distance) {
+    const range = SEASONAL_TREE_VIEW_DISTANCE - SEASONAL_TREE_NEAR_LOD_DISTANCE;
+    const progress = Math.max(0, Math.min(1, (distance - SEASONAL_TREE_NEAR_LOD_DISTANCE) / range));
+    return 1 - progress * 0.25;
+}
+
+function seasonalEnvironmentFadeOpacity(distance) {
+    if (distance < 0 || distance >= SEASONAL_TREE_VIEW_DISTANCE) return 0;
+    return Math.max(0, Math.min(
+        1,
+        (SEASONAL_TREE_VIEW_DISTANCE - distance)
+            / (SEASONAL_TREE_VIEW_DISTANCE - SEASONAL_TREE_FADE_END_DISTANCE)
+    ));
+}
+
+function updateSeasonalEnvironmentFade(cameraZ) {
+    if (!SEASON_ENVIRONMENT_PRESETS[selectedEnvironment]
+        || !seasonalEnvironmentGroup
+        || !seasonalEnvironmentGroup.visible
+        || !seasonalTreeBigMesh
+        || !seasonalGrassBigMesh) return;
+
+    let treeBigChanged = false;
+    let treeSmallChanged = false;
+    let grassBigChanged = false;
+    let grassSmallChanged = false;
+    let treeMatricesChanged = false;
+    let grassMatricesChanged = false;
+
+    for (let i = 0; i < seasonalTreeData.length; i++) {
+        const tree = seasonalTreeData[i];
+        const distance = cameraZ - tree.z;
+        const opacity = seasonalEnvironmentFadeOpacity(distance);
+        const height = tree.height * seasonalEnvironmentDistanceScale(distance);
+        const visible = distance >= 0 && distance <= SEASONAL_TREE_VIEW_DISTANCE;
+        const sizeLod = distance > SEASONAL_TREE_NEAR_LOD_DISTANCE ? 'far' : 'near';
+        const updateMatrix = Math.abs(height - tree.renderedHeight) > tree.height * 0.001
+            || visible !== tree.visible
+            || sizeLod !== tree.sizeLod;
+
+        if (updateMatrix) {
+            updateSeasonalTreeInstance(i, cameraZ);
+            treeMatricesChanged = true;
+            if (tree.isSmallTree) treeSmallChanged = true;
+            else treeBigChanged = true;
+        } else if (Math.abs(opacity - tree.opacity) >= 0.01) {
+            tree.opacity = opacity;
+            const mesh = tree.isSmallTree ? seasonalTreeSmallMesh : seasonalTreeBigMesh;
+            mesh.geometry.getAttribute('instanceOpacity').setX(i, opacity);
+            if (tree.isSmallTree) treeSmallChanged = true;
+            else treeBigChanged = true;
         }
-
-        const scale = 0.68 + Math.random() * 0.32;
-        const x = side * (24 + Math.random() * 18);
-
-        dummy.position.set(x, groundY + 2.1 * scale, z);
-        dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
-        dummy.scale.set(scale, scale, scale);
-        dummy.updateMatrix();
-        seasonalTreeTrunks.setMatrixAt(i, dummy.matrix);
-
-        dummy.position.set(x, groundY + 4.9 * scale, z);
-        dummy.updateMatrix();
-        seasonalTreeCanopies.setMatrixAt(i, dummy.matrix);
     }
 
-    seasonalTreeTrunks.instanceMatrix.needsUpdate = true;
-    seasonalTreeCanopies.instanceMatrix.needsUpdate = true;
-    seasonalTreeTrunks.frustumCulled = false;
-    seasonalTreeCanopies.frustumCulled = false;
-    seasonalEnvironmentGroup.add(seasonalTreeTrunks, seasonalTreeCanopies);
+    for (let i = 0; i < seasonalGrassData.length; i++) {
+        const grass = seasonalGrassData[i];
+        const distance = cameraZ - grass.z;
+        const opacity = seasonalEnvironmentFadeOpacity(distance);
+        const height = grass.height * seasonalEnvironmentDistanceScale(distance);
+        const visible = distance >= 0 && distance <= SEASONAL_TREE_VIEW_DISTANCE;
+        const sizeLod = distance > SEASONAL_TREE_NEAR_LOD_DISTANCE ? 'far' : 'near';
+        const updateMatrix = Math.abs(height - grass.renderedHeight) > grass.height * 0.001
+            || visible !== grass.visible
+            || sizeLod !== grass.sizeLod;
+
+        if (updateMatrix) {
+            updateSeasonalGrassInstance(i, cameraZ);
+            grassMatricesChanged = true;
+            if (grass.isSmallGrass) grassSmallChanged = true;
+            else grassBigChanged = true;
+        } else if (Math.abs(opacity - grass.opacity) >= 0.01) {
+            grass.opacity = opacity;
+            const mesh = grass.isSmallGrass ? seasonalGrassSmallMesh : seasonalGrassBigMesh;
+            mesh.geometry.getAttribute('instanceOpacity').setX(i, opacity);
+            if (grass.isSmallGrass) grassSmallChanged = true;
+            else grassBigChanged = true;
+        }
+    }
+
+    if (treeMatricesChanged) {
+        seasonalTreeBigMesh.instanceMatrix.needsUpdate = true;
+        seasonalTreeSmallMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (grassMatricesChanged) {
+        seasonalGrassBigMesh.instanceMatrix.needsUpdate = true;
+        seasonalGrassSmallMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (treeBigChanged) seasonalTreeBigMesh.geometry.getAttribute('instanceOpacity').needsUpdate = true;
+    if (treeSmallChanged) seasonalTreeSmallMesh.geometry.getAttribute('instanceOpacity').needsUpdate = true;
+    if (grassBigChanged) seasonalGrassBigMesh.geometry.getAttribute('instanceOpacity').needsUpdate = true;
+    if (grassSmallChanged) seasonalGrassSmallMesh.geometry.getAttribute('instanceOpacity').needsUpdate = true;
+}
+
+function addInstanceOpacityShader(material, cacheKey) {
+    material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+            .replace(
+                '#include <common>',
+                '#include <common>\nattribute float instanceOpacity;\nvarying float vInstanceOpacity;'
+            )
+            .replace(
+                '#include <begin_vertex>',
+                '#include <begin_vertex>\nvInstanceOpacity = instanceOpacity;'
+            );
+        shader.fragmentShader = shader.fragmentShader
+            .replace(
+                '#include <common>',
+                '#include <common>\nvarying float vInstanceOpacity;'
+            )
+            .replace(
+                '#include <color_fragment>',
+                '#include <color_fragment>\ndiffuseColor.a *= vInstanceOpacity;'
+            );
+    };
+    material.customProgramCacheKey = () => cacheKey;
+    return material;
+}
+
+function createSeasonalEnvironment(groundY) {
+    const treeCount = 96;
+    const grassCount = SEASONAL_GRASS_ROW_COUNT * 2;
+    const recycleZ = (z, cameraZ) => z > cameraZ + 50
+        ? z - Math.ceil((z - (cameraZ + 50)) / 1100) * 1100
+        : z;
+    seasonalSpriteGeometry = new THREE.PlaneGeometry(1, 1);
+    seasonalSpriteInstanceGeometries = [];
+    const createInstanceGeometry = (count) => {
+        const geometry = seasonalSpriteGeometry.clone();
+        geometry.setAttribute(
+            'instanceOpacity',
+            new THREE.InstancedBufferAttribute(new Float32Array(count), 1)
+        );
+        seasonalSpriteInstanceGeometries.push(geometry);
+        return geometry;
+    };
+    const treeMaterial = () => {
+        const material = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            alphaTest: 0.01,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+        return addInstanceOpacityShader(material, 'seasonal-instance-opacity-v1');
+    };
+
+    seasonalEnvironmentGroup = new THREE.Group();
+    seasonalTreeBigMesh = new THREE.InstancedMesh(createInstanceGeometry(treeCount), treeMaterial(), treeCount);
+    seasonalTreeSmallMesh = new THREE.InstancedMesh(createInstanceGeometry(treeCount), treeMaterial(), treeCount);
+    seasonalGrassBigMesh = new THREE.InstancedMesh(createInstanceGeometry(grassCount), treeMaterial(), grassCount);
+    seasonalGrassSmallMesh = new THREE.InstancedMesh(createInstanceGeometry(grassCount), treeMaterial(), grassCount);
+    seasonalTreeBigMesh.frustumCulled = false;
+    seasonalTreeSmallMesh.frustumCulled = false;
+    seasonalGrassBigMesh.frustumCulled = false;
+    seasonalGrassSmallMesh.frustumCulled = false;
+    seasonalGrassBigMesh.renderOrder = 0;
+    seasonalGrassSmallMesh.renderOrder = 0;
+    seasonalTreeBigMesh.renderOrder = 1;
+    seasonalTreeSmallMesh.renderOrder = 1;
+
+    seasonalTreeDummy = new THREE.Object3D();
+    seasonalTreeData = [];
+    seasonalGrassData = [];
+    const cameraZ = camera ? camera.position.z : 15;
+
+    const addTree = (side, row, isSmallTree, index) => {
+        const rowSpacing = 46;
+        const rowStartZ = isSmallTree ? 67 : 90;
+        const z = recycleZ(rowStartZ - row * rowSpacing + Math.random() * 12, cameraZ);
+        const scale = isSmallTree ? 0.62 + Math.random() * 0.2 : 0.68 + Math.random() * 0.32;
+        const height = (isSmallTree ? 5 : 8.5) * scale;
+        const x = side * (SEASONAL_TREE_BOUNDARY_X + height * 0.5 + 1.75 + Math.random() * 0.75);
+        seasonalTreeData.push({
+            x,
+            z,
+            height,
+            groundY,
+            isSmallTree,
+            visible: false,
+            sizeLod: 'near',
+            renderedHeight: 0,
+            opacity: 0
+        });
+        updateSeasonalTreeInstance(index, cameraZ);
+    };
+
+    for (let i = 0; i < 48; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        addTree(side, Math.floor(i / 2), false, i);
+    }
+    for (let i = 0; i < 48; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        addTree(side, Math.floor(i / 2), true, 48 + i);
+    }
+
+    for (let i = 0; i < grassCount; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const row = Math.floor(i / 2);
+        const z = recycleZ(60 - row * (1100 / SEASONAL_GRASS_ROW_COUNT) + Math.random() * 3, cameraZ);
+        const isSmallGrass = row % 4 === 1;
+        const height = isSmallGrass ? 2.4 + Math.random() * 0.4 : 3.6 + Math.random() * 0.8;
+        const x = side * (SEASONAL_TREE_BOUNDARY_X + height * 0.88 + 0.35 + Math.random() * 0.5);
+        seasonalGrassData.push({
+            x,
+            z,
+            height,
+            groundY,
+            isSmallGrass,
+            visible: false,
+            sizeLod: 'near',
+            renderedHeight: 0,
+            opacity: 0
+        });
+        updateSeasonalGrassInstance(i, cameraZ);
+    }
+
+    seasonalTreeBigMesh.instanceMatrix.needsUpdate = true;
+    seasonalTreeSmallMesh.instanceMatrix.needsUpdate = true;
+    seasonalGrassBigMesh.instanceMatrix.needsUpdate = true;
+    seasonalGrassSmallMesh.instanceMatrix.needsUpdate = true;
+    seasonalEnvironmentGroup.add(
+        seasonalTreeBigMesh,
+        seasonalTreeSmallMesh,
+        seasonalGrassBigMesh,
+        seasonalGrassSmallMesh
+    );
     seasonalEnvironmentGroup.visible = false;
     scene.add(seasonalEnvironmentGroup);
+}
+
+function updateSeasonalEnvironmentAssets(assetDirectory) {
+    if (seasonalTreeAssetSeason === assetDirectory) return;
+    seasonalTreeAssetSeason = assetDirectory;
+
+    const loader = new THREE.TextureLoader();
+    [
+        ['tree-big', seasonalTreeBigMesh],
+        ['tree-small', seasonalTreeSmallMesh],
+        ['grass-big', seasonalGrassBigMesh],
+        ['grass-small', seasonalGrassSmallMesh]
+    ].forEach(([assetName, mesh]) => {
+        const path = `resources/tree-assets/${assetDirectory}/${assetName}.png`;
+        loader.load(path, (texture) => {
+            if (seasonalTreeAssetSeason !== assetDirectory
+                || ![
+                    seasonalTreeBigMesh,
+                    seasonalTreeSmallMesh,
+                    seasonalGrassBigMesh,
+                    seasonalGrassSmallMesh
+                ].includes(mesh)) {
+                texture.dispose();
+                return;
+            }
+            texture.generateMipmaps = false;
+            texture.minFilter = THREE.LinearFilter;
+            texture.magFilter = THREE.LinearFilter;
+            if (THREE.SRGBColorSpace) {
+                texture.colorSpace = THREE.SRGBColorSpace;
+            } else if (THREE.sRGBEncoding) {
+                texture.encoding = THREE.sRGBEncoding;
+            }
+
+            if (mesh.material.map) mesh.material.map.dispose();
+            mesh.material.map = texture;
+            mesh.material.needsUpdate = true;
+            mesh.scale.x = texture.image.width / texture.image.height;
+            mesh.updateMatrix();
+        }, undefined, (error) => {
+            console.error(`[Seasonal Environment] Failed to load ${path}`, error);
+        });
+    });
 }
 
 function updateSeasonalEnvironment(preset, groundY) {
     if (!seasonalEnvironmentGroup) {
         createSeasonalEnvironment(groundY);
     }
-
-    seasonalTreeCanopies.geometry = preset.foliageShape === 'pine'
-        ? seasonalFoliagePineGeometry
-        : seasonalFoliageSphereGeometry;
-
-    const color = new THREE.Color();
-    for (let i = 0; i < seasonalTreeCanopies.count; i++) {
-        seasonalTreeCanopies.setColorAt(i, color.setHex(preset.foliageColors[i % preset.foliageColors.length]));
-    }
-    seasonalTreeCanopies.instanceColor.needsUpdate = true;
+    updateSeasonalEnvironmentAssets(preset.assetDirectory);
     seasonalEnvironmentGroup.visible = true;
 }
 
@@ -2588,11 +3042,210 @@ function createBlueprintGridMesh(groundY) {
     return mesh;
 }
 
+const THEMED_ENVIRONMENT_ASSETS = {
+    city_day: { kind: 'city', folder: 'resources/city/assets/ngay' },
+    city_night: { kind: 'city', folder: 'resources/city/assets/dem' },
+    rice_green: { kind: 'rice', crop: 'he-lua-xanh' },
+    rice_ripe: { kind: 'rice', crop: 'thu-lua-chin' }
+};
+
+const CITY_ENVIRONMENT_PROPS = [
+    { file: 'nha-cao.png', height: 12.5, distance: 13.5, aspect: 426 / 1020 },
+    { file: 'nha-vua.png', height: 9, distance: 13, aspect: 486 / 690 },
+    { file: 'nha-thap.png', height: 6, distance: 12.5, aspect: 396 / 450 },
+    { file: 'cua-hang.png', height: 6.5, distance: 12.5, aspect: 546 / 450 },
+    { file: 'den-duong.png', height: 6, distance: 9.5, aspect: 252 / 540 },
+    { file: 'cay.png', height: 5, distance: 9, aspect: 336 / 390 },
+    { file: 'bui-cay.png', height: 2, distance: 8.2, aspect: 336 / 138 },
+    { file: 'o-to.png', height: 2.5, distance: 11, aspect: 546 / 192 }
+];
+
+function getThemedEnvironmentTexture(path) {
+    if (themedEnvironmentTextureCache.has(path)) return themedEnvironmentTextureCache.get(path);
+
+    const texture = new THREE.TextureLoader().load(path, undefined, undefined, (error) => {
+        console.error(`[Environment] Failed to load ${path}`, error);
+    });
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    if (THREE.SRGBColorSpace) texture.colorSpace = THREE.SRGBColorSpace;
+    else if (THREE.sRGBEncoding) texture.encoding = THREE.sRGBEncoding;
+    themedEnvironmentTextureCache.set(path, texture);
+    return texture;
+}
+
+function disposeThemedEnvironmentGroup() {
+    if (!themedEnvironmentGroup) return;
+    scene.remove(themedEnvironmentGroup);
+    (themedEnvironmentGroup.userData.themedMaterials || []).forEach((material) => material.dispose());
+    (themedEnvironmentGroup.userData.themedGeometries || []).forEach((geometry) => geometry.dispose());
+    themedEnvironmentGroup = null;
+    themedEnvironmentStyle = null;
+}
+
+function createThemedEnvironmentInstances(group, materialCache, textureEntries, groundY, cameraZ) {
+    textureEntries.forEach((instances, path) => {
+        instances.sort((first, second) => first.z - second.z);
+        const material = new THREE.MeshBasicMaterial({
+            map: getThemedEnvironmentTexture(path),
+            transparent: true,
+            alphaTest: 0.02,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            fog: false,
+            toneMapped: false
+        });
+        addInstanceOpacityShader(material, 'themed-instance-opacity-v1');
+        materialCache.set(path, material);
+
+        const geometry = new THREE.PlaneGeometry(1, 1);
+        const opacityAttribute = new THREE.InstancedBufferAttribute(new Float32Array(instances.length), 1);
+        geometry.setAttribute('instanceOpacity', opacityAttribute);
+        const mesh = new THREE.InstancedMesh(geometry, material, instances.length);
+        mesh.renderOrder = 2;
+        const instanceData = [];
+        if (!themedEnvironmentDummy) themedEnvironmentDummy = new THREE.Object3D();
+
+        instances.forEach((instance, index) => {
+            const side = Math.sign(instance.x) || 1;
+            const x = side * Math.max(
+                Math.abs(instance.x),
+                SEASONAL_TREE_BOUNDARY_X + (instance.width / 2) + 0.45
+            );
+            const y = groundY + instance.height / 2;
+            themedEnvironmentDummy.position.set(x, y, instance.z);
+            themedEnvironmentDummy.rotation.set(0, 0, 0);
+            themedEnvironmentDummy.scale.set(instance.width, instance.height, 1);
+            themedEnvironmentDummy.updateMatrix();
+            mesh.setMatrixAt(index, themedEnvironmentDummy.matrix);
+            const opacity = seasonalEnvironmentFadeOpacity(cameraZ - instance.z);
+            opacityAttribute.setX(index, opacity);
+            instanceData.push({ x, y, z: instance.z, width: instance.width, height: instance.height, opacity });
+        });
+
+        mesh.instanceMatrix.needsUpdate = true;
+        opacityAttribute.needsUpdate = true;
+        mesh.userData.instances = instanceData;
+        group.userData.themedGeometries.push(geometry);
+        group.add(mesh);
+    });
+}
+
+function updateThemedEnvironmentFade(cameraZ) {
+    if (!themedEnvironmentGroup || !themedEnvironmentGroup.visible) return;
+
+    const environmentCameraZ = cameraZ - themedEnvironmentGroup.position.z;
+    themedEnvironmentGroup.children.forEach((object) => {
+        const instances = object.userData.instances;
+        if (!instances) return;
+
+        const opacityAttribute = object.geometry.getAttribute('instanceOpacity');
+        let changed = false;
+        instances.forEach((instance, index) => {
+            const opacity = seasonalEnvironmentFadeOpacity(environmentCameraZ - instance.z);
+            if (Math.abs(opacity - instance.opacity) < 0.01) return;
+            instance.opacity = opacity;
+            opacityAttribute.setX(index, opacity);
+            changed = true;
+        });
+        if (changed) opacityAttribute.needsUpdate = true;
+    });
+}
+
+function updateThemedEnvironment(style, groundY) {
+    const config = THEMED_ENVIRONMENT_ASSETS[style];
+    if (!config) {
+        if (themedEnvironmentGroup) themedEnvironmentGroup.visible = false;
+        return;
+    }
+
+    if (themedEnvironmentStyle !== style || !themedEnvironmentGroup) {
+        disposeThemedEnvironmentGroup();
+        themedEnvironmentGroup = new THREE.Group();
+        themedEnvironmentGroup.name = `environment-${style}`;
+        themedEnvironmentGroup.userData.themedGeometries = [];
+        const materialCache = new Map();
+        const cameraZ = camera ? camera.position.z - themedEnvironmentGroup.position.z : 13.2;
+        const recycleZ = (z) => z > cameraZ + 50
+            ? z - Math.ceil((z - (cameraZ + 50)) / 1100) * 1100
+            : z;
+        const environmentTextures = new Map();
+
+        const addEnvironmentInstance = (path, height, aspect, x, z) => {
+            if (!environmentTextures.has(path)) environmentTextures.set(path, []);
+            environmentTextures.get(path).push({
+                x,
+                z,
+                height,
+                width: height * aspect
+            });
+        };
+
+        for (let row = 0; row < 32; row++) {
+            for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+                const side = sideIndex === 0 ? -1 : 1;
+                const z = recycleZ(90 - row * 36);
+                if (config.kind === 'city') {
+                    const prop = CITY_ENVIRONMENT_PROPS[(row + sideIndex * 3) % CITY_ENVIRONMENT_PROPS.length];
+                    const path = `${config.folder}/${prop.file}`;
+                    const x = side * (prop.distance + (row % 3) * 0.35);
+                    addEnvironmentInstance(
+                        path,
+                        prop.height,
+                        prop.aspect,
+                        x,
+                        z
+                    );
+                } else {
+                    const cropFile = row % 3 === 0 ? `${config.crop}-bui-to.png` : `${config.crop}-bui-nho.png`;
+                    const cropHeight = row % 3 === 0 ? 4.2 : 2.5;
+                    const cropPath = `resources/rice/rice-assets/${cropFile}`;
+                    addEnvironmentInstance(
+                        cropPath,
+                        cropHeight,
+                        row % 3 === 0 ? 660 / 600 : 1,
+                        side * (8.4 + (row % 3) * 0.25),
+                        z
+                    );
+
+                    if (row % 16 === 5) {
+                        const propFile = config.crop === 'thu-lua-chin' && row > 16
+                            ? 'dong-rom.png'
+                            : 'bu-nhin.png';
+                        const propHeight = propFile === 'bu-nhin.png' ? 6.5 : 4.5;
+                        addEnvironmentInstance(
+                            `resources/rice/rice-assets/${propFile}`,
+                            propHeight,
+                            propFile === 'bu-nhin.png' ? 480 / 660 : 600 / 570,
+                            side * 11.5,
+                            z
+                        );
+                    }
+                }
+            }
+        }
+
+        createThemedEnvironmentInstances(
+            themedEnvironmentGroup,
+            materialCache,
+            environmentTextures,
+            groundY,
+            cameraZ
+        );
+        themedEnvironmentGroup.userData.themedMaterials = Array.from(materialCache.values());
+        scene.add(themedEnvironmentGroup);
+        themedEnvironmentStyle = style;
+    }
+
+    themedEnvironmentGroup.visible = true;
+}
+
 // --- CẬP NHẬT MÔI TRƯỜNG (ENVIRONMENT) ---
 function updateEnvironment() {
     if (!scene) return;
     const mFloor = typeof minFloor !== 'undefined' ? minFloor : 0.95;
-    const groundY = mFloor - 2.5; // Đặt mặt đất cho City/Ricefield
+    const groundY = mFloor - 2.5;
     const seasonPreset = SEASON_ENVIRONMENT_PRESETS[selectedEnvironment];
 
     if (seasonPreset) {
@@ -2600,10 +3253,10 @@ function updateEnvironment() {
     } else if (seasonalEnvironmentGroup) {
         seasonalEnvironmentGroup.visible = false;
     }
+    updateThemedEnvironment(selectedEnvironment, groundY);
 
-    // Blueprint: Hạ thấp hơn (-5.0 thay vì -2.5) và chỉ xuất hiện ngoài 2 biên boundary
     if (selectedEnvironment === 'blueprint') {
-        const blueprintGroundY = mFloor - 5.0; // Hạ thấp để không đè hoặc gây nhiễu block chính
+        const blueprintGroundY = mFloor - 5.0;
         if (!blueprintGrid) {
             blueprintGrid = createBlueprintGridMesh(blueprintGroundY);
             scene.add(blueprintGrid);
@@ -2617,181 +3270,6 @@ function updateEnvironment() {
     } else if (blueprintGrid) {
         blueprintGrid.visible = false;
     }
-
-    // City
-    if (selectedEnvironment === 'city') {
-        if (!cityInstancedMesh) {
-            const count = 200;
-            // Tối ưu City: Chỉ tạo mặt trước (Front) và mặt hông trái (Left)
-            const geo = new THREE.BufferGeometry();
-            const vertices = new Float32Array([
-                // Front face (z = 0.5)
-                0.5, 0.5, 0.5,
-                -0.5, 0.5, 0.5,
-                -0.5, -0.5, 0.5,
-                0.5, -0.5, 0.5,
-                // Left face (x = -0.5)
-                -0.5, 0.5, -0.5,
-                -0.5, 0.5, 0.5,
-                -0.5, -0.5, 0.5,
-                -0.5, -0.5, -0.5
-            ]);
-            const normals = new Float32Array([
-                0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
-                -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0
-            ]);
-            const indices = [
-                0, 1, 2, 0, 2, 3,
-                4, 5, 6, 4, 6, 7
-            ];
-            geo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-            geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-            geo.setIndex(indices);
-
-            // Dùng DoubleSide để khi lật Scale X thì mặt không bị culling
-            const mat = new THREE.MeshPhongMaterial({ color: 0x020a15, emissive: 0x002244, side: THREE.DoubleSide });
-
-            cityInstancedMesh = new THREE.InstancedMesh(geo, mat, count);
-
-            // Lưới viền (Wireframe) đè lên để tạo viền cho toà nhà siêu nhẹ
-            const wireMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, wireframe: true, transparent: true, opacity: 0.15, side: THREE.DoubleSide });
-            window.cityWireframeInstancedMesh = new THREE.InstancedMesh(geo, wireMat, count);
-
-            const dummy = new THREE.Object3D();
-            for (let i = 0; i < count; i++) {
-                // Sắp xếp grid để tránh đè nhau (100 toà mỗi bên, 2 cột/bên, 50 hàng dọc)
-                const sideIndex = Math.floor(i / 2);
-                const side = (i % 2 === 0) ? 1 : -1;
-                const col = sideIndex % 2;
-                const row = Math.floor(sideIndex / 2);
-
-                // w, d tối đa là 12, nên grid ô 16x22
-                const w = 4 + Math.random() * 8;
-                const d = 4 + Math.random() * 8;
-                const h = 5 + Math.random() * 40;
-
-                // Khoảng cách an toàn để không đâm xuyên
-                const xBase = 24 + col * 16; // Cột 1: x=24, Cột 2: x=40
-                const zBase = 100 - row * 22; // Hàng 0: z=100, Hàng 49: z=-978
-
-                const x = side * (xBase + (Math.random() * 4 - 2)); // Lệch random nhẹ +-2
-                let z = zBase + (Math.random() * 10 - 5); // Lệch random dọc +-5
-
-                // Align with cameraZ immediately if updating mid-game
-                const currentCameraZ = typeof camera !== 'undefined' && camera ? camera.position.z : 15;
-                if (z > currentCameraZ + 50) {
-                    const shifts = Math.ceil((z - (currentCameraZ + 50)) / 1100);
-                    z -= shifts * 1100;
-                }
-
-                dummy.position.set(x, groundY + h / 2, z);
-                // Lật scale X=-1 nếu ở bên trái để mặt Left hướng ra ngoài thành Right
-                dummy.scale.set(side === 1 ? w : -w, h, d);
-                dummy.updateMatrix();
-                cityInstancedMesh.setMatrixAt(i, dummy.matrix);
-                window.cityWireframeInstancedMesh.setMatrixAt(i, dummy.matrix);
-            }
-            scene.add(cityInstancedMesh);
-            scene.add(window.cityWireframeInstancedMesh);
-        } else {
-            // Đã tồn tại, căn chỉnh lại theo camera nếu đang chơi giữa ván
-            if (typeof camera !== 'undefined' && camera && cityInstancedMesh) {
-                let updated = false;
-                for (let i = 0; i < cityInstancedMesh.count; i++) {
-                    const zIndex = i * 16 + 14;
-                    let z = cityInstancedMesh.instanceMatrix.array[zIndex];
-                    if (z > camera.position.z + 50) {
-                        const shifts = Math.ceil((z - (camera.position.z + 50)) / 1100);
-                        cityInstancedMesh.instanceMatrix.array[zIndex] -= shifts * 1100;
-                        if (window.cityWireframeInstancedMesh) {
-                            window.cityWireframeInstancedMesh.instanceMatrix.array[zIndex] -= shifts * 1100;
-                        }
-                        updated = true;
-                    }
-                }
-                if (updated) {
-                    cityInstancedMesh.instanceMatrix.needsUpdate = true;
-                    cityInstancedMesh.computeBoundingSphere();
-                    if (window.cityWireframeInstancedMesh) {
-                        window.cityWireframeInstancedMesh.instanceMatrix.needsUpdate = true;
-                        window.cityWireframeInstancedMesh.computeBoundingSphere();
-                    }
-                }
-            }
-        }
-        cityInstancedMesh.visible = true;
-        if (window.cityWireframeInstancedMesh) window.cityWireframeInstancedMesh.visible = true;
-    } else if (cityInstancedMesh) {
-        cityInstancedMesh.visible = false;
-        if (window.cityWireframeInstancedMesh) window.cityWireframeInstancedMesh.visible = false;
-    }
-
-    // Rice Fields
-    if (selectedEnvironment === 'ricefield') {
-        if (!riceGroundPlane) {
-            // Ground
-            const pGeo = new THREE.PlaneGeometry(500, 1500);
-            pGeo.rotateX(-Math.PI / 2);
-            const pMat = new THREE.MeshPhongMaterial({ color: 0x8b5a00, emissive: 0x221100 });
-            riceGroundPlane = new THREE.Mesh(pGeo, pMat);
-            riceGroundPlane.position.set(0, groundY, -300);
-            scene.add(riceGroundPlane);
-
-            // Stalks
-            const count = 500;
-            const geo = new THREE.PlaneGeometry(0.8, 4);
-            const mat = new THREE.MeshBasicMaterial({ color: 0xffb700, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
-            riceFieldInstancedMesh = new THREE.InstancedMesh(geo, mat, count);
-            const dummy = new THREE.Object3D();
-            for (let i = 0; i < count; i++) {
-                let z = 100 - Math.random() * 1100;
-
-                // Align with cameraZ immediately if updating mid-game
-                const currentCameraZ = typeof camera !== 'undefined' && camera ? camera.position.z : 15;
-                if (z > currentCameraZ + 50) {
-                    const shifts = Math.ceil((z - (currentCameraZ + 50)) / 1100);
-                    z -= shifts * 1100;
-                }
-
-                const side = Math.random() > 0.5 ? 1 : -1;
-                const x = side * (16 + Math.random() * 100); // Lùi ra 16 giống City
-
-                dummy.position.set(x, groundY + 2, z); // Thân lúa cao 4, tâm ở giữa nên y + 2
-                dummy.rotation.y = Math.random() * Math.PI;
-                dummy.rotation.x = (Math.random() - 0.5) * 0.3;
-                dummy.updateMatrix();
-                riceFieldInstancedMesh.setMatrixAt(i, dummy.matrix);
-            }
-            scene.add(riceFieldInstancedMesh);
-        } else {
-            // Đã tồn tại, căn chỉnh lại theo camera nếu đang chơi giữa ván
-            if (typeof camera !== 'undefined' && camera && riceFieldInstancedMesh) {
-                let updated = false;
-                for (let i = 0; i < riceFieldInstancedMesh.count; i++) {
-                    const zIndex = i * 16 + 14;
-                    let z = riceFieldInstancedMesh.instanceMatrix.array[zIndex];
-                    if (z > camera.position.z + 50) {
-                        const shifts = Math.ceil((z - (camera.position.z + 50)) / 1100);
-                        riceFieldInstancedMesh.instanceMatrix.array[zIndex] -= shifts * 1100;
-                        updated = true;
-                    }
-                }
-                if (updated) {
-                    riceFieldInstancedMesh.instanceMatrix.needsUpdate = true;
-                    riceFieldInstancedMesh.computeBoundingSphere();
-                }
-            }
-        }
-        riceGroundPlane.visible = true;
-        // Align ground immediately if updating mid-game
-        if (typeof camera !== 'undefined' && camera) {
-            riceGroundPlane.position.z = camera.position.z - 300;
-        }
-        riceFieldInstancedMesh.visible = true;
-    } else {
-        if (riceGroundPlane) riceGroundPlane.visible = false;
-        if (riceFieldInstancedMesh) riceFieldInstancedMesh.visible = false;
-    }
 }
 window.updateEnvironment = updateEnvironment;
 
@@ -2802,59 +3280,45 @@ function resetEnvironmentPositions() {
         if (blueprintGrid.material) blueprintGrid.material.dispose();
         blueprintGrid = null;
     }
+    disposeThemedEnvironmentGroup();
     if (seasonalEnvironmentGroup) {
         scene.remove(seasonalEnvironmentGroup);
         seasonalEnvironmentGroup = null;
-        if (seasonalTreeTrunks) {
-            seasonalTreeTrunks.geometry.dispose();
-            seasonalTreeTrunks.material.dispose();
-            seasonalTreeTrunks = null;
+        [
+            seasonalTreeBigMesh,
+            seasonalTreeSmallMesh,
+            seasonalGrassBigMesh,
+            seasonalGrassSmallMesh
+        ].forEach((mesh) => {
+            if (!mesh) return;
+            if (mesh.material.map) mesh.material.map.dispose();
+            mesh.material.dispose();
+        });
+        seasonalTreeBigMesh = null;
+        seasonalTreeSmallMesh = null;
+        seasonalGrassBigMesh = null;
+        seasonalGrassSmallMesh = null;
+        seasonalTreeDummy = null;
+        seasonalTreeData = [];
+        seasonalGrassData = [];
+        seasonalTreeAssetSeason = null;
+        seasonalSpriteInstanceGeometries.forEach((geometry) => geometry.dispose());
+        seasonalSpriteInstanceGeometries = [];
+        if (seasonalSpriteGeometry) {
+            seasonalSpriteGeometry.dispose();
+            seasonalSpriteGeometry = null;
         }
-        if (seasonalTreeCanopies) {
-            seasonalTreeCanopies.material.dispose();
-            seasonalTreeCanopies = null;
-        }
-        if (seasonalFoliageSphereGeometry) {
-            seasonalFoliageSphereGeometry.dispose();
-            seasonalFoliageSphereGeometry = null;
-        }
-        if (seasonalFoliagePineGeometry) {
-            seasonalFoliagePineGeometry.dispose();
-            seasonalFoliagePineGeometry = null;
-        }
     }
-    if (typeof cityInstancedMesh !== 'undefined' && cityInstancedMesh) {
-        scene.remove(cityInstancedMesh);
-        if (cityInstancedMesh.geometry) cityInstancedMesh.geometry.dispose();
-        if (cityInstancedMesh.material) cityInstancedMesh.material.dispose();
-        cityInstancedMesh = null;
-    }
-    if (typeof window.cityWireframeInstancedMesh !== 'undefined' && window.cityWireframeInstancedMesh) {
-        scene.remove(window.cityWireframeInstancedMesh);
-        if (window.cityWireframeInstancedMesh.geometry) window.cityWireframeInstancedMesh.geometry.dispose();
-        if (window.cityWireframeInstancedMesh.material) window.cityWireframeInstancedMesh.material.dispose();
-        window.cityWireframeInstancedMesh = null;
-    }
-    if (typeof riceFieldInstancedMesh !== 'undefined' && riceFieldInstancedMesh) {
-        scene.remove(riceFieldInstancedMesh);
-        if (riceFieldInstancedMesh.geometry) riceFieldInstancedMesh.geometry.dispose();
-        if (riceFieldInstancedMesh.material) riceFieldInstancedMesh.material.dispose();
-        riceFieldInstancedMesh = null;
-    }
-    if (typeof riceGroundPlane !== 'undefined' && riceGroundPlane) {
-        scene.remove(riceGroundPlane);
-        if (riceGroundPlane.geometry) riceGroundPlane.geometry.dispose();
-        if (riceGroundPlane.material) riceGroundPlane.material.dispose();
-        riceGroundPlane = null;
-    }
-
-    // Recreate them at the origin (Z=0 area)
+    // Recreate the remaining environment objects at the origin (Z=0 area)
     updateEnvironment();
 }
 
 let lastEnvironmentRecycleZ = 0;
 
 function recycleEnvironmentObjects(cameraZ) {
+    updateSeasonalEnvironmentFade(cameraZ);
+    updateThemedEnvironmentFade(cameraZ);
+
     if (selectedEnvironment === 'blueprint' && blueprintGrid) {
         const cellSize = 10;
         const targetGridZ = Math.floor(cameraZ / cellSize) * cellSize;
@@ -2868,68 +3332,75 @@ function recycleEnvironmentObjects(cameraZ) {
     }
     lastEnvironmentRecycleZ = cameraZ;
 
-
-    if (selectedEnvironment === 'city' && cityInstancedMesh) {
-        let updated = false;
-        // The matrix for each instance is a 16-element Float32Array where elements[14] is Z translation
-        for (let i = 0; i < cityInstancedMesh.count; i++) {
-            const zIndex = i * 16 + 14;
-            const z = cityInstancedMesh.instanceMatrix.array[zIndex];
-            if (z > cameraZ + 50) {
-                cityInstancedMesh.instanceMatrix.array[zIndex] -= 1100;
-                if (window.cityWireframeInstancedMesh) {
-                    window.cityWireframeInstancedMesh.instanceMatrix.array[zIndex] -= 1100;
+    if (themedEnvironmentGroup && themedEnvironmentGroup.visible) {
+        const environmentCameraZ = cameraZ - themedEnvironmentGroup.position.z;
+        themedEnvironmentGroup.children.forEach((object) => {
+            if (object.userData.instances) {
+                let updated = false;
+                object.userData.instances.forEach((instance, index) => {
+                    if (instance.z > environmentCameraZ + 50) {
+                        instance.z -= Math.ceil((instance.z - (environmentCameraZ + 50)) / 1100) * 1100;
+                        updated = true;
+                    }
+                });
+                if (updated) {
+                    object.userData.instances.sort((first, second) => first.z - second.z);
+                    const opacityAttribute = object.geometry.getAttribute('instanceOpacity');
+                    object.userData.instances.forEach((instance, index) => {
+                        themedEnvironmentDummy.position.set(instance.x, instance.y, instance.z);
+                        themedEnvironmentDummy.scale.set(instance.width, instance.height, 1);
+                        themedEnvironmentDummy.updateMatrix();
+                        object.setMatrixAt(index, themedEnvironmentDummy.matrix);
+                        opacityAttribute.setX(index, instance.opacity);
+                    });
+                    object.instanceMatrix.needsUpdate = true;
+                    opacityAttribute.needsUpdate = true;
                 }
+            } else if (object.position.z > environmentCameraZ + 50) {
+                object.position.z -= Math.ceil((object.position.z - (environmentCameraZ + 50)) / 1100) * 1100;
+            }
+        });
+    }
+
+    if (SEASON_ENVIRONMENT_PRESETS[selectedEnvironment] && seasonalTreeBigMesh && seasonalTreeSmallMesh) {
+        let updated = false;
+        for (let i = 0; i < seasonalTreeBigMesh.count; i++) {
+            const tree = seasonalTreeData[i];
+            if (tree.z > cameraZ + 50) {
+                tree.z -= Math.ceil((tree.z - (cameraZ + 50)) / 1100) * 1100;
                 updated = true;
             }
+            const visible = cameraZ >= tree.z && cameraZ - tree.z <= SEASONAL_TREE_VIEW_DISTANCE;
+            const sizeLod = cameraZ - tree.z > SEASONAL_TREE_NEAR_LOD_DISTANCE ? 'far' : 'near';
+            if (tree.visible !== visible || tree.sizeLod !== sizeLod) updated = true;
         }
         if (updated) {
-            cityInstancedMesh.instanceMatrix.needsUpdate = true;
-            cityInstancedMesh.frustumCulled = false;
-            if (window.cityWireframeInstancedMesh) {
-                window.cityWireframeInstancedMesh.instanceMatrix.needsUpdate = true;
-                window.cityWireframeInstancedMesh.frustumCulled = false;
+            for (let i = 0; i < seasonalTreeBigMesh.count; i++) {
+                updateSeasonalTreeInstance(i, cameraZ);
             }
+            seasonalTreeBigMesh.instanceMatrix.needsUpdate = true;
+            seasonalTreeSmallMesh.instanceMatrix.needsUpdate = true;
         }
     }
 
-    if (selectedEnvironment === 'ricefield' && riceFieldInstancedMesh) {
+    if (SEASON_ENVIRONMENT_PRESETS[selectedEnvironment] && seasonalGrassBigMesh && seasonalGrassSmallMesh) {
         let updated = false;
-        for (let i = 0; i < riceFieldInstancedMesh.count; i++) {
-            const zIndex = i * 16 + 14;
-            const z = riceFieldInstancedMesh.instanceMatrix.array[zIndex];
-            if (z > cameraZ + 50) {
-                riceFieldInstancedMesh.instanceMatrix.array[zIndex] -= 1100;
+        for (let i = 0; i < seasonalGrassBigMesh.count; i++) {
+            const grass = seasonalGrassData[i];
+            if (grass.z > cameraZ + 50) {
+                grass.z -= Math.ceil((grass.z - (cameraZ + 50)) / 1100) * 1100;
                 updated = true;
             }
+            const visible = cameraZ >= grass.z && cameraZ - grass.z <= SEASONAL_TREE_VIEW_DISTANCE;
+            const sizeLod = cameraZ - grass.z > SEASONAL_TREE_NEAR_LOD_DISTANCE ? 'far' : 'near';
+            if (grass.visible !== visible || grass.sizeLod !== sizeLod) updated = true;
         }
         if (updated) {
-            riceFieldInstancedMesh.instanceMatrix.needsUpdate = true;
-            riceFieldInstancedMesh.frustumCulled = false;
-        }
-
-        if (riceGroundPlane) {
-            // Keep the ground plane somewhat centered relative to the camera
-            // to maintain the infinite illusion without needing constant shifting
-            riceGroundPlane.position.z = cameraZ - 300;
-        }
-    }
-
-    if (SEASON_ENVIRONMENT_PRESETS[selectedEnvironment] && seasonalTreeTrunks && seasonalTreeCanopies) {
-        let updated = false;
-        for (let i = 0; i < seasonalTreeTrunks.count; i++) {
-            const zIndex = i * 16 + 14;
-            const z = seasonalTreeTrunks.instanceMatrix.array[zIndex];
-            if (z > cameraZ + 50) {
-                const recycledZ = z - Math.ceil((z - (cameraZ + 50)) / 1100) * 1100;
-                seasonalTreeTrunks.instanceMatrix.array[zIndex] = recycledZ;
-                seasonalTreeCanopies.instanceMatrix.array[zIndex] = recycledZ;
-                updated = true;
+            for (let i = 0; i < seasonalGrassBigMesh.count; i++) {
+                updateSeasonalGrassInstance(i, cameraZ);
             }
-        }
-        if (updated) {
-            seasonalTreeTrunks.instanceMatrix.needsUpdate = true;
-            seasonalTreeCanopies.instanceMatrix.needsUpdate = true;
+            seasonalGrassBigMesh.instanceMatrix.needsUpdate = true;
+            seasonalGrassSmallMesh.instanceMatrix.needsUpdate = true;
         }
     }
 }
@@ -4520,7 +4991,6 @@ function animate(rafTime) {
                 checkAndApplyFloatingOrigin();
             }
         }
-
         // --- CẬP NHẬT MÀU SẮC HÌNH NỀN (chỉ đóng băng khi tạm dừng) ---
         if (shouldRunSceneAnimations) {
             if (selectedBackground === 'japan') {

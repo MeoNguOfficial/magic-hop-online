@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nền thành phố</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  #bg { position: fixed; inset: 0; }
+  nav { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; white-space: nowrap; }
+  button { font: 16px system-ui; padding: 8px 14px; border: 0; border-radius: 8px; cursor: pointer; }
+</style>
+<div id="bg"></div>
+<nav><button data-s="day">Ngày</button><button data-s="night">Đêm</button></nav>
+
+<script src="city-bg.js"></script>
+<script>
+  const bg = CityBG(document.getElementById('bg'), 'day');
+  document.querySelectorAll('button').forEach(b => b.onclick = () => bg.set(b.dataset.s));
+</script>
+</html>

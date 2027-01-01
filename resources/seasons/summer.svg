@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="skyFill" x1="0" y1="0" x2="0" y2="300" gradientUnits="userSpaceOnUse"><stop offset="0.0" stop-color="#0e8cf9"/><stop offset="0.2" stop-color="#1798fa"/><stop offset="0.4" stop-color="#2dacfa"/><stop offset="0.6" stop-color="#44bafa"/><stop offset="0.8" stop-color="#68d4fb"/><stop offset="0.907" stop-color="#82e2fb"/></linearGradient>
+    <linearGradient id="groundFill" x1="0" y1="279.0" x2="0" y2="1080" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6db539"/><stop offset="1" stop-color="#61af3b"/></linearGradient>
+  </defs>
+  <rect id="sky" width="1920" height="1080" fill="url(#skyFill)"/>
+  <image id="clouds" href="assets/summer/clouds.webp" x="127" y="0" width="1793" height="284"/>
+  <image id="sun" href="assets/summer/sun.webp" x="1345" y="0" width="340" height="200"/>
+  <image id="accents" href="assets/summer/accents.webp" x="151" y="83" width="611" height="193"/>
+  <image id="land" href="assets/summer/land.webp" x="0" y="214" width="1920" height="256"/>
+  <path id="ground" d="M -1036.8 1836.3 A 1993.9 1557.3 0 0 1 2951.0 1836.3 L 2951.0 1300 L -1036.8 1300 Z" fill="url(#groundFill)"/>
+  <path id="outline" d="M -1036.8 1836.3 A 1993.9 1557.3 0 0 1 2951.0 1836.3" fill="none" stroke="#042520" stroke-width="3"/>
+  <image id="tree-left" href="assets/summer/tree-left.webp" x="0" y="0" width="846" height="301"/>
+  <image id="decor-right" href="assets/summer/decor-right.webp" x="1616" y="90" width="304" height="296"/>
+</svg>

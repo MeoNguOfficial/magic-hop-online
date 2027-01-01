@@ -76,6 +76,11 @@
             if (!theme) return;
 
             const previewKind = preview.dataset.previewKind;
+            if (previewKind === 'background') {
+                preview.innerHTML = `<img class="block w-full h-full object-cover" src="resources/seasons/${season}.svg" alt="" aria-hidden="true">`;
+                return;
+            }
+
             const treePositions = previewKind === 'environment'
                 ? [24, 76, 284, 336]
                 : [];
@@ -285,6 +290,10 @@
             selectedBallColor = syncSettingFromStorage('selectedBallColor', typeof selectedBallColor !== 'undefined' ? selectedBallColor : 'dynamic');
             selectedBallPattern = syncSettingFromStorage('selectedBallPattern', typeof selectedBallPattern !== 'undefined' ? selectedBallPattern : 'solid');
             selectedEnvironment = syncSettingFromStorage('selectedEnvironment', typeof selectedEnvironment !== 'undefined' ? selectedEnvironment : 'void');
+            if (selectedEnvironment === 'city' || selectedEnvironment === 'ricefield') {
+                selectedEnvironment = selectedEnvironment === 'city' ? 'city_day' : 'rice_green';
+                localStorage.setItem('selectedEnvironment', selectedEnvironment);
+            }
             selectedPulseStyle = syncSettingFromStorage('selectedPulseStyle', typeof selectedPulseStyle !== 'undefined' ? selectedPulseStyle : 'wave');
             selectedBoundaryParticleStyle = syncSettingFromStorage('selectedBoundaryParticleStyle', typeof selectedBoundaryParticleStyle !== 'undefined' ? selectedBoundaryParticleStyle : 'wave');
 

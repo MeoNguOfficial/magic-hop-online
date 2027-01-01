@@ -110,8 +110,8 @@
     </script>
 
     <!-- ANTI DEVTOOLS & CONSOLE GATEWAY (ADMIN ONLY) -->
-    <script src="js/libs/disable-devtool.min.js"></script>
-    <script src="js/core/app-main.js"></script>
+    <!-- <script src="js/libs/disable-devtool.min.js"></script> -->
+    <!-- <script src="js/core/app-main.js"></script> -->
 
     <meta charset="UTF-8">
     <meta name="color-scheme" content="dark">
@@ -2103,6 +2103,74 @@
                                         </div>
                                     </label>
 
+                                    <!-- City and rice field backgrounds -->
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="city_day">
+                                        <input type="radio" name="selected-bg-style" value="city_day" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border overflow-hidden relative" style="background:linear-gradient(#2f8fe8 0%,#c4ecff 68%,#7fabd3 69%,#717f96 100%);border-color:rgba(125,211,252,.2)">
+                                            <div style="position:absolute;bottom:0;left:0;width:25%;height:42%;background:#687b91"></div>
+                                            <div style="position:absolute;bottom:0;left:25%;width:20%;height:65%;background:#e8745a"></div>
+                                            <div style="position:absolute;bottom:0;left:45%;width:27%;height:50%;background:#5fb3a8"></div>
+                                            <div style="position:absolute;bottom:0;right:0;width:25%;height:78%;background:#7d8fd6"></div>
+                                            <div style="position:absolute;top:12%;right:12%;width:20px;height:20px;border-radius:50%;background:#fff6b8;box-shadow:0 0 16px #fff6b8"></div>
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider" style="color:#bae6fd" data-i18n="theme_city_day">Đô thị · Ngày</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="theme_city_day_desc">Thành phố ban ngày với bầu trời sáng.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="city_night">
+                                        <input type="radio" name="selected-bg-style" value="city_night" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border overflow-hidden relative" style="background:linear-gradient(#070b24 0%,#3b2a6b 68%,#2b2c61 69%,#0d1128 100%);border-color:rgba(165,180,252,.2)">
+                                            <div style="position:absolute;bottom:0;left:0;width:25%;height:42%;background:#1d2150"></div>
+                                            <div style="position:absolute;bottom:0;left:25%;width:20%;height:65%;background:#342a5c"></div>
+                                            <div style="position:absolute;bottom:0;left:45%;width:27%;height:50%;background:#121836"></div>
+                                            <div style="position:absolute;bottom:0;right:0;width:25%;height:78%;background:#233a66"></div>
+                                            <div style="position:absolute;top:12%;right:12%;width:16px;height:16px;border-radius:50%;background:#ffe38a;box-shadow:0 0 16px #ffe38a"></div>
+                                            <div style="position:absolute;top:18%;left:18%;width:2px;height:2px;background:#fff"></div>
+                                            <div style="position:absolute;top:36%;left:34%;width:2px;height:2px;background:#fff"></div>
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider" style="color:#c7d2fe" data-i18n="theme_city_night">Đô thị · Đêm</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="theme_city_night_desc">Thành phố đêm với ánh đèn và sao.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="rice_green">
+                                        <input type="radio" name="selected-bg-style" value="rice_green" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border overflow-hidden relative" style="background:linear-gradient(#2f8fe8 0%,#c4ecff 55%,#8cc63f 56%,#4f9a2c 100%);border-color:rgba(190,242,100,.2)">
+                                            <div style="position:absolute;bottom:0;left:0;right:0;height:35%;background:linear-gradient(#8cc63f,#2f7d2a)"></div>
+                                            <div style="position:absolute;bottom:30%;left:0;right:0;height:15%;border-top:1px solid #1d3b16;border-radius:50%"></div>
+                                            <div style="position:absolute;bottom:8%;left:27%;width:2px;height:34%;background:#a9cf4a;transform:rotate(-12deg)"></div>
+                                            <div style="position:absolute;bottom:8%;left:50%;width:2px;height:38%;background:#78bf35"></div>
+                                            <div style="position:absolute;bottom:8%;right:27%;width:2px;height:34%;background:#a9cf4a;transform:rotate(12deg)"></div>
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider" style="color:#d9f99d" data-i18n="theme_rice_green">Đồng lúa · Xanh</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="theme_rice_green_desc">Ruộng lúa xanh dưới trời nắng.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="rice_ripe">
+                                        <input type="radio" name="selected-bg-style" value="rice_ripe" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border overflow-hidden relative" style="background:linear-gradient(#2f8fe8 0%,#e8e1c2 55%,#d99a2b 56%,#8f5a1a 100%);border-color:rgba(252,211,77,.2)">
+                                            <div style="position:absolute;bottom:0;left:0;right:0;height:35%;background:linear-gradient(#e6bd6a,#8f5a1a)"></div>
+                                            <div style="position:absolute;bottom:30%;left:0;right:0;height:15%;border-top:1px solid #70451f;border-radius:50%"></div>
+                                            <div style="position:absolute;bottom:8%;left:27%;width:2px;height:34%;background:#ffd76a;transform:rotate(-12deg)"></div>
+                                            <div style="position:absolute;bottom:8%;left:50%;width:2px;height:38%;background:#f0b943"></div>
+                                            <div style="position:absolute;bottom:8%;right:27%;width:2px;height:34%;background:#ffd76a;transform:rotate(12deg)"></div>
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider" style="color:#fde68a" data-i18n="theme_rice_ripe">Đồng lúa · Chín</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="theme_rice_ripe_desc">Mùa lúa chín với sắc vàng ấm.</p>
+                                        </div>
+                                    </label>
+
                                     <!-- Seasonal backgrounds -->
                                     <label
                                         class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
@@ -2690,147 +2758,70 @@
                                         </div>
                                     </div>
                                 </label>
-                                <!-- City -->
+                                <!-- City and rice field environments -->
                                 <label
                                     class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
-                                    data-environment="city">
-                                    <input type="radio" name="selected-environment" value="city" class="hidden">
-                                    <div
-                                        class="w-full h-24 rounded-xl bg-gradient-to-b from-[#020814] via-[#041428] to-[#010610] border border-cyan-500/25 relative overflow-hidden">
-                                        <svg class="w-full h-full" viewBox="0 0 240 96" preserveAspectRatio="none"
-                                            aria-hidden="true">
-                                            <defs>
-                                                <radialGradient id="env-city-glow" cx="50%" cy="56%" r="55%">
-                                                    <stop offset="0%" stop-color="#00ffff" stop-opacity="0.28" />
-                                                    <stop offset="100%" stop-color="#020a15" stop-opacity="0" />
-                                                </radialGradient>
-                                            </defs>
-                                            <rect width="240" height="96" fill="url(#env-city-glow)" />
-                                            <!-- Perspective ground & center road -->
-                                            <line x1="0" y1="54" x2="240" y2="54" stroke="#00ffff" stroke-opacity="0.3"
-                                                stroke-width="0.8" />
-                                            <polygon points="108,54 132,54 158,96 82,96" fill="#00ffff"
-                                                fill-opacity="0.1" />
-                                            <line x1="108" y1="54" x2="82" y2="96" stroke="#00ffff" stroke-opacity="0.7"
-                                                stroke-width="1" />
-                                            <line x1="132" y1="54" x2="158" y2="96" stroke="#00ffff"
-                                                stroke-opacity="0.7" stroke-width="1" />
-                                            <!-- Left buildings (back to front) -->
-                                            <g fill="#020a15" stroke="#00ffff" stroke-opacity="0.5" stroke-width="0.85">
-                                                <rect x="74" y="34" width="14" height="32" />
-                                                <rect x="52" y="20" width="20" height="54" />
-                                                <rect x="28" y="28" width="21" height="56" />
-                                                <rect x="4" y="10" width="22" height="82" />
-                                            </g>
-                                            <!-- Right buildings (back to front) -->
-                                            <g fill="#020a15" stroke="#00ffff" stroke-opacity="0.5" stroke-width="0.85">
-                                                <rect x="152" y="32" width="14" height="34" />
-                                                <rect x="168" y="18" width="20" height="56" />
-                                                <rect x="191" y="26" width="21" height="58" />
-                                                <rect x="214" y="12" width="22" height="80" />
-                                            </g>
-                                            <!-- Glowing cyber building window stripes -->
-                                            <g stroke="#22d3ee" stroke-opacity="0.65" stroke-width="0.9">
-                                                <line x1="10" y1="22" x2="20" y2="22" />
-                                                <line x1="10" y1="30" x2="20" y2="30" />
-                                                <line x1="10" y1="38" x2="20" y2="38" />
-                                                <line x1="57" y1="30" x2="67" y2="30" />
-                                                <line x1="57" y1="38" x2="67" y2="38" />
-                                                <line x1="173" y1="28" x2="183" y2="28" />
-                                                <line x1="173" y1="36" x2="183" y2="36" />
-                                                <line x1="220" y1="24" x2="230" y2="24" />
-                                                <line x1="220" y1="32" x2="230" y2="32" />
-                                                <line x1="220" y1="40" x2="230" y2="40" />
-                                            </g>
-                                        </svg>
+                                    data-environment="city_day">
+                                    <input type="radio" name="selected-environment" value="city_day" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border overflow-hidden relative" style="background:linear-gradient(#2f8fe8 0%,#c4ecff 68%,#7fabd3 69%,#717f96 100%);border-color:rgba(125,211,252,.2)">
+                                        <div style="position:absolute;bottom:0;left:0;width:25%;height:48%;background:#687b91"></div>
+                                        <div style="position:absolute;bottom:0;left:25%;width:20%;height:82%;background:#e8745a"></div>
+                                        <div style="position:absolute;bottom:0;left:45%;width:27%;height:56%;background:#5fb3a8"></div>
+                                        <div style="position:absolute;bottom:0;right:0;width:25%;height:100%;background:#7d8fd6"></div>
                                     </div>
                                     <div class="flex items-center justify-between px-1">
-                                        <div class="flex flex-col">
-                                            <span
-                                                class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-cyan-400 transition-colors"
-                                                data-i18n="env_city">Thành Phố</span>
-                                            <span class="text-[10px] text-yellow-500/80 mt-0.5"
-                                                data-i18n="env_perf_warning">(Có thể giảm hiệu suất)</span>
-                                        </div>
-                                        <div
-                                            class="radio-dot w-4 h-4 rounded-full border border-gray-600 flex items-center justify-center transition-colors shrink-0">
-                                            <div
-                                                class="w-2 h-2 rounded-full bg-cyan-400 scale-0 transition-transform duration-200">
-                                            </div>
-                                        </div>
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300" data-i18n="theme_city_day">Đô thị · Ngày</span>
+                                        <span class="text-[10px]" style="color:rgba(125,211,252,.7)">CITY DAY</span>
                                     </div>
                                 </label>
-                                <!-- Rice Field -->
                                 <label
                                     class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
-                                    data-environment="ricefield">
-                                    <input type="radio" name="selected-environment" value="ricefield" class="hidden">
-                                    <div
-                                        class="w-full h-24 rounded-xl bg-gradient-to-b from-[#120b02] via-[#2b1a04] to-[#4a2e00] border border-amber-500/30 relative overflow-hidden">
-                                        <svg class="w-full h-full" viewBox="0 0 240 96" preserveAspectRatio="none"
-                                            aria-hidden="true">
-                                            <defs>
-                                                <radialGradient id="env-rice-glow" cx="50%" cy="44%" r="52%">
-                                                    <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.32" />
-                                                    <stop offset="100%" stop-color="#221100" stop-opacity="0" />
-                                                </radialGradient>
-                                            </defs>
-                                            <rect width="240" height="96" fill="url(#env-rice-glow)" />
-                                            <!-- Golden brown earth banks left & right -->
-                                            <polygon points="0,46 106,46 84,96 0,96" fill="#6b4400" />
-                                            <polygon points="134,46 240,46 240,96 156,96" fill="#6b4400" />
-                                            <!-- Center track path -->
-                                            <polygon points="106,46 134,46 156,96 84,96" fill="#2b1a04"
-                                                fill-opacity="0.85" />
-                                            <line x1="106" y1="46" x2="84" y2="96" stroke="#fbbf24"
-                                                stroke-opacity="0.55" stroke-width="1" />
-                                            <line x1="134" y1="46" x2="156" y2="96" stroke="#fbbf24"
-                                                stroke-opacity="0.55" stroke-width="1" />
-                                            <!-- Golden rice stalks & drooping heads left -->
-                                            <g fill="none" stroke="#ffb700" stroke-linecap="round">
-                                                <path d="M12,92 Q15,74 10,64 M10,64 Q6,66 5,70" stroke-width="1.6" />
-                                                <path d="M24,94 Q28,72 22,60 M22,60 Q18,62 16,67" stroke-width="1.6" />
-                                                <path d="M38,90 Q41,70 35,58 M35,58 Q31,61 30,66" stroke-width="1.5" />
-                                                <path d="M52,86 Q56,68 49,56 M49,56 Q45,59 44,64" stroke-width="1.5" />
-                                                <path d="M66,82 Q70,66 63,56 M63,56 Q59,59 58,63" stroke-width="1.4" />
-                                                <path d="M78,74 Q80,62 75,54" stroke-width="1.2" stroke-opacity="0.8" />
-                                                <path d="M88,62 Q90,54 86,48" stroke-width="1" stroke-opacity="0.65" />
-                                            </g>
-                                            <!-- Golden rice stalks & drooping heads right -->
-                                            <g fill="none" stroke="#ffb700" stroke-linecap="round">
-                                                <path d="M228,92 Q225,74 230,64 M230,64 Q234,66 235,70"
-                                                    stroke-width="1.6" />
-                                                <path d="M216,94 Q212,72 218,60 M218,60 Q222,62 224,67"
-                                                    stroke-width="1.6" />
-                                                <path d="M202,90 Q199,70 205,58 M205,58 Q209,61 210,66"
-                                                    stroke-width="1.5" />
-                                                <path d="M188,86 Q184,68 191,56 M191,56 Q195,59 196,64"
-                                                    stroke-width="1.5" />
-                                                <path d="M174,82 Q170,66 177,56 M177,56 Q181,59 182,63"
-                                                    stroke-width="1.4" />
-                                                <path d="M162,74 Q160,62 165,54" stroke-width="1.2"
-                                                    stroke-opacity="0.8" />
-                                                <path d="M152,62 Q150,54 154,48" stroke-width="1"
-                                                    stroke-opacity="0.65" />
-                                            </g>
-                                        </svg>
+                                    data-environment="city_night">
+                                    <input type="radio" name="selected-environment" value="city_night" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border overflow-hidden relative" style="background:linear-gradient(#070b24 0%,#3b2a6b 68%,#2b2c61 69%,#0d1128 100%);border-color:rgba(165,180,252,.2)">
+                                        <div style="position:absolute;bottom:0;left:0;width:25%;height:48%;background:#1d2150"></div>
+                                        <div style="position:absolute;bottom:0;left:25%;width:20%;height:82%;background:#342a5c"></div>
+                                        <div style="position:absolute;bottom:0;left:45%;width:27%;height:56%;background:#121836"></div>
+                                        <div style="position:absolute;bottom:0;right:0;width:25%;height:100%;background:#233a66"></div>
+                                        <div style="position:absolute;bottom:32%;left:34%;width:2px;height:2px;background:#ffe38a;box-shadow:0 0 8px #ffe38a"></div>
+                                        <div style="position:absolute;bottom:48%;right:25%;width:2px;height:2px;background:#ffe38a;box-shadow:0 0 8px #ffe38a"></div>
                                     </div>
                                     <div class="flex items-center justify-between px-1">
-                                        <div class="flex flex-col">
-                                            <span
-                                                class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-cyan-400 transition-colors"
-                                                data-i18n="env_ricefield">Đồng Lúa</span>
-                                            <span class="text-[10px] text-yellow-500/80 mt-0.5"
-                                                data-i18n="env_perf_warning">(Có thể giảm hiệu suất)</span>
-                                        </div>
-                                        <div
-                                            class="radio-dot w-4 h-4 rounded-full border border-gray-600 flex items-center justify-center transition-colors shrink-0">
-                                            <div
-                                                class="w-2 h-2 rounded-full bg-cyan-400 scale-0 transition-transform duration-200">
-                                            </div>
-                                        </div>
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300" data-i18n="theme_city_night">Đô thị · Đêm</span>
+                                        <span class="text-[10px]" style="color:rgba(165,180,252,.7)">CITY NIGHT</span>
                                     </div>
                                 </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="rice_green">
+                                    <input type="radio" name="selected-environment" value="rice_green" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border overflow-hidden relative" style="background:linear-gradient(#2f8fe8 0%,#c4ecff 55%,#8cc63f 56%,#205c25 100%);border-color:rgba(190,242,100,.2)">
+                                        <div style="position:absolute;bottom:0;left:0;right:0;height:40%;background:linear-gradient(#8cc63f,#205c25)"></div>
+                                        <div style="position:absolute;bottom:8%;left:27%;width:2px;height:42%;background:#a9cf4a;transform:rotate(-12deg)"></div>
+                                        <div style="position:absolute;bottom:8%;left:50%;width:2px;height:50%;background:#78bf35"></div>
+                                        <div style="position:absolute;bottom:8%;right:27%;width:2px;height:42%;background:#a9cf4a;transform:rotate(12deg)"></div>
+                                    </div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300" data-i18n="theme_rice_green">Đồng lúa · Xanh</span>
+                                        <span class="text-[10px]" style="color:rgba(190,242,100,.7)">RICE GREEN</span>
+                                    </div>
+                                </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="rice_ripe">
+                                    <input type="radio" name="selected-environment" value="rice_ripe" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border overflow-hidden relative" style="background:linear-gradient(#2f8fe8 0%,#e8e1c2 55%,#d99a2b 56%,#7b4514 100%);border-color:rgba(252,211,77,.2)">
+                                        <div style="position:absolute;bottom:0;left:0;right:0;height:40%;background:linear-gradient(#e6bd6a,#7b4514)"></div>
+                                        <div style="position:absolute;bottom:8%;left:27%;width:2px;height:42%;background:#ffd76a;transform:rotate(-12deg)"></div>
+                                        <div style="position:absolute;bottom:8%;left:50%;width:2px;height:50%;background:#f0b943"></div>
+                                        <div style="position:absolute;bottom:8%;right:27%;width:2px;height:42%;background:#ffd76a;transform:rotate(12deg)"></div>
+                                    </div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300" data-i18n="theme_rice_ripe">Đồng lúa · Chín</span>
+                                        <span class="text-[10px]" style="color:rgba(252,211,77,.7)">RICE RIPE</span>
+                                    </div>
+                                </label>
+
                                 <!-- Seasonal low-poly environments -->
                                 <label
                                     class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
@@ -5470,6 +5461,10 @@
                 }
 
                 const scripts = [
+                    "resources/seasons/themes.js",
+                    "resources/city/city-bg.js",
+                    "resources/rice/rice-responsive/rice-data.js",
+                    "resources/rice/rice-responsive/rice-bg.js",
                     "js/core/config.js",
                     "js/services/api.js",
                     "js/core/beatmap-format.js",
@@ -5514,7 +5509,7 @@
                 ];
 
                 const SCRIPT_BUILD_VERSION = window.SCRIPT_BUILD_VERSION = '1.1.1';
-                const ASSET_CACHE_TAG = window.ASSET_CACHE_TAG = '1.1.1-1';
+                const ASSET_CACHE_TAG = window.ASSET_CACHE_TAG = '1.1.1-12';
                 function loadScript(src) {
                     return new Promise((resolve, reject) => {
                         const s = document.createElement('script');

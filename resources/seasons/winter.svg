@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="skyFill" x1="0" y1="0" x2="0" y2="300" gradientUnits="userSpaceOnUse"><stop offset="0.0" stop-color="#1b82f4"/><stop offset="0.2" stop-color="#288ff8"/><stop offset="0.4" stop-color="#44a7fa"/><stop offset="0.6" stop-color="#61b8fa"/><stop offset="0.8" stop-color="#8fd0fb"/><stop offset="0.907" stop-color="#bae1fa"/></linearGradient>
+    <linearGradient id="groundFill" x1="0" y1="277.0" x2="0" y2="1080" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#97cafb"/><stop offset="1" stop-color="#85bffb"/></linearGradient>
+  </defs>
+  <rect id="sky" width="1920" height="1080" fill="url(#skyFill)"/>
+  <image id="clouds" href="assets/winter/clouds.webp" x="0" y="0" width="1920" height="279"/>
+  <image id="accents" href="assets/winter/accents.webp" x="159" y="183" width="172" height="53"/>
+  <image id="land" href="assets/winter/land.webp" x="0" y="192" width="1920" height="286"/>
+  <path id="ground" d="M -442.4 986.1 A 1388.4 709.1 0 0 1 2334.4 986.1 L 2334.4 1300 L -442.4 1300 Z" fill="url(#groundFill)"/>
+  <path id="outline" d="M -442.4 986.1 A 1388.4 709.1 0 0 1 2334.4 986.1" fill="none" stroke="#021d40" stroke-width="3"/>
+  <image id="tree-left" href="assets/winter/tree-left.webp" x="0" y="0" width="833" height="321"/>
+  <image id="decor-right" href="assets/winter/decor-right.webp" x="1545" y="62" width="375" height="244"/>
+</svg>
