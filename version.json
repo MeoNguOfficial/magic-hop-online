@@ -1,10 +1,10 @@
 {
-  "version": "1.1.1",
-  "versionCode": 1794713825,
-  "releaseDate": "2026-11-15",
+  "version": "1.1.2",
+  "versionCode": 1798806151,
+  "releaseDate": "2027-01-01",
   "changelog": {
-    "vi": "Phiên bản v1.1.0: Đại tu toàn bộ giao diện theo phong cách Cyber Technology (UI 2.0) kèm hệ thống hoạt ảnh chuyển tab (ui-animations.js); bổ sung bộ khử răng cưa hậu kỳ (AntiAliasingManager); sửa lỗi nhận diện tần số quét màn hình cho 120Hz–240Hz+; tối ưu các điểm nghẽn hiệu suất hot-path (Shared Fake Materials, Prewarm toàn dải Dash 0.25 & Label Sprite, tránh resize RenderTarget đột ngột ở Adaptive Performance); cho phép đường gạch Pre-start chạy xếp liên tục trước khi Tap to Play; remaster hiệu ứng Game Over tape-stop khi bật Preserve Pitch; sửa icon tìm kiếm Settings và tinh gọn Quick Settings.",
-    "en": "Version v1.1.0: Full Cyber Technology UI overhaul across all screens and modals with unified tab animations (ui-animations.js); added post-processing AntiAliasingManager; fixed display refresh rate detection for 120Hz–240Hz+; eliminated hot-path frame-drop bottlenecks (Shared Fake Materials & exit pool, quantized 0.25 Dash geometry range prewarm, Vortex/Label sprite prewarm, guarded Adaptive Performance pixelRatio resizes); enabled live tile stacking during Pre-start before Tap to Play; remastered Game Over tape-stop audio effect when Preserve Pitch is enabled; fixed Settings search icon and streamlined Quick Settings."
+    "vi": "Phiên bản v1.1.2: Bổ sung tile style đặc theo môi trường cho bốn mùa, City và Rice Field; hoàn thiện nền City ngày/đêm, Rice Field lúa xanh/lúa chín và chuyển sắc đất; tinh chỉnh fade asset môi trường theo khoảng cách, tối ưu dựng hình và đồng bộ bản dịch trên 20 ngôn ngữ.",
+    "en": "Version v1.1.2: Added opaque environment-themed tile styles for the four seasons, City, and Rice Field; refined City day/night and Rice Field green/ripe backgrounds and ground gradients; improved distance-based environment asset fading, rendering performance, and translation parity across 20 locales."
   },
   "downloads": {
     "pc": "https://github.com/MeoNguOfficial/magic-hop-online/releases/latest",

@@ -1,6 +1,14 @@
-# 🎵 Cyber Beat Hopper (v1.1.1)
+# 🎵 Cyber Beat Hopper (v1.1.2)
 
-**Cyber Beat Hopper** (phiên bản hiện tại **v1.1.1**, phát triển trên nền tảng *MeoTN HOP ENGINE v3.7*) là một tựa game nhịp điệu (Rhythm Game) 3D mang phong cách Cyberpunk/Neon rực rỡ và cuốn hút. Game kết hợp hoàn hảo giữa lối chơi nảy gạch theo giai điệu dồn dập, kết nối **Online** (bảng xếp hạng, lưu tài khoản, đồng bộ đám mây), khả năng chơi ngoại tuyến toàn diện (PWA & Desktop Standalone) và hệ thống tùy biến sâu rộng.
+**Cyber Beat Hopper** (phiên bản hiện tại **v1.1.2**, phát triển trên nền tảng *MeoTN HOP ENGINE v3.7*) là một tựa game nhịp điệu (Rhythm Game) 3D mang phong cách Cyberpunk/Neon rực rỡ và cuốn hút. Game kết hợp hoàn hảo giữa lối chơi nảy gạch theo giai điệu dồn dập, kết nối **Online** (bảng xếp hạng, lưu tài khoản, đồng bộ đám mây), khả năng chơi ngoại tuyến toàn diện (PWA & Desktop Standalone) và hệ thống tùy biến sâu rộng.
+
+---
+## 🚀 Phiên Bản v1.1.2 Có gì mới?
+
+- **Môi trường và tile theo chủ đề:** Bổ sung phong cách phối màu, mặt chuyển sắc và viền sáng riêng cho bốn mùa, Rice Field và City.
+- **Nâng cấp cảnh nền:** Hoàn thiện các biến thể City ngày/đêm và Rice Field lúa xanh/lúa chín; tinh chỉnh chuyển sắc đất và hiệu ứng làm mờ asset theo khoảng cách.
+- **Tối ưu và hoàn thiện:** Giảm tải dựng hình môi trường, cải thiện tải nền theo mùa và đồng bộ đầy đủ khóa dịch trên 20 ngôn ngữ.
+- Cập nhật phiên bản ứng dụng và cache offline lên **v1.1.2**.
 
 ---
 ## 🚀 Phiên Bản v1.1.1 Có gì mới?
@@ -328,4 +336,4 @@ Dự án phát hành dưới điều khoản **MIT License**:
 
 ---
 
-*Bản quyền © 2026 **MeoTN Gaming** | Phiên bản v1.1.1*
+*Bản quyền © 2027 **MeoTN Gaming** | Phiên bản v1.1.2*

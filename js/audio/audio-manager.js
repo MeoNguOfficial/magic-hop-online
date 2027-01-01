@@ -15,7 +15,7 @@ const GAME_OVER_DEFAULT_BGM_URL = "https://an4sdmu4yskbqrq6.public.blob.vercel-s
 const STAR_COLLECT_SFX_URL = "https://an4sdmu4yskbqrq6.public.blob.vercel-storage.com/FreeGift_collect.ogg";
 const BREAK_BLOCK_SFX_URL = "https://an4sdmu4yskbqrq6.public.blob.vercel-storage.com/fake-block-break.ogg";
 
-let audio, audioCtx, source, filterNode, gainNode;
+let audio, audioCtx, source, filterNode, gainNode, masterGainNode;
 let tapeStopDelayNode = null;
 let failAudioTransitionMode = 'none';
 const _tapeStopCurveCache = new Map();
@@ -180,6 +180,11 @@ function initAudio() {
 
     try {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGainNode = audioCtx.createGain();
+        masterGainNode.gain.value = typeof window.getMasterVolumeMultiplier === 'function'
+            ? window.getMasterVolumeMultiplier()
+            : 1;
+        masterGainNode.connect(audioCtx.destination);
 
         source = audioCtx.createMediaElementSource(audio);
         tapeStopDelayNode = audioCtx.createDelay(2.5);
@@ -194,7 +199,7 @@ function initAudio() {
         source.connect(tapeStopDelayNode);
         tapeStopDelayNode.connect(filterNode);
         filterNode.connect(gainNode);
-        gainNode.connect(audioCtx.destination);
+        gainNode.connect(masterGainNode);
 
         menuSource = audioCtx.createMediaElementSource(menuAudio);
         menuFilterNode = audioCtx.createBiquadFilter();
@@ -204,7 +209,7 @@ function initAudio() {
         menuGainNode.gain.value = getMenuTargetVolume();
         menuSource.connect(menuGainNode);
         menuGainNode.connect(menuFilterNode);
-        menuFilterNode.connect(audioCtx.destination);
+        menuFilterNode.connect(masterGainNode);
 
         previewSource = audioCtx.createMediaElementSource(previewAudio);
         previewGainNode = audioCtx.createGain();
@@ -235,7 +240,7 @@ function initAudio() {
         pregameGainNode = audioCtx.createGain();
         pregameGainNode.gain.value = typeof pregameVolume !== 'undefined' ? pregameVolume : 0.8;
         pregameSource.connect(pregameGainNode);
-        pregameGainNode.connect(audioCtx.destination);
+        pregameGainNode.connect(masterGainNode);
 
         // Luồng âm thanh SFX Click
         clickSource = audioCtx.createMediaElementSource(clickAudio);
@@ -248,18 +253,18 @@ function initAudio() {
 
         // Luồng Game SFX
         roundStartSource.connect(roundGainNode);
-        roundGainNode.connect(audioCtx.destination);
+        roundGainNode.connect(masterGainNode);
 
         clickSource.connect(sfxGainNode);
         playSource.connect(playSfxGainNode);
-        playSfxGainNode.connect(audioCtx.destination);
-        sfxGainNode.connect(audioCtx.destination);
+        playSfxGainNode.connect(masterGainNode);
+        sfxGainNode.connect(masterGainNode);
 
         // Luồng Game Over UI
         scoreTickSource.connect(uiGainNode);
         newBestSource.connect(uiGainNode);
         tabSwitchSource.connect(uiGainNode);
-        uiGainNode.connect(audioCtx.destination);
+        uiGainNode.connect(masterGainNode);
 
         mfxGameOverGainNode = audioCtx.createGain();
         mfxGameOverGainNode.gain.value = typeof mfxGameOverVolume !== 'undefined' ? mfxGameOverVolume : 0.8;
@@ -271,7 +276,7 @@ function initAudio() {
         gameOverDefaultSource.connect(mfxGameOverGainNode);
         gameOverRoundSource.connect(mfxGameOverGainNode);
         starCollectSource.connect(sfxGainNode);
-        mfxGameOverGainNode.connect(audioCtx.destination);
+        mfxGameOverGainNode.connect(masterGainNode);
 
         breakBlockGainNode = audioCtx.createGain();
         breakBlockGainNode.gain.value = typeof breakBlockVolume !== 'undefined' ? breakBlockVolume : 0.8;
@@ -279,11 +284,19 @@ function initAudio() {
             const breakBlockSource = audioCtx.createMediaElementSource(audioObj);
             breakBlockSource.connect(breakBlockGainNode);
         });
-        breakBlockGainNode.connect(audioCtx.destination);
+        breakBlockGainNode.connect(masterGainNode);
 
         useAudioContextFallback = false;
     } catch (e) {
         useAudioContextFallback = true;
+        if (masterGainNode) masterGainNode.gain.value = 1;
+        if (audio) {
+            const volume = typeof isGameMuted !== 'undefined' && isGameMuted ? 0 : (typeof gameVolume !== 'undefined' ? gameVolume : 0.8);
+            const masterMultiplier = typeof window.getMasterVolumeMultiplier === 'function'
+                ? window.getMasterVolumeMultiplier()
+                : 1;
+            audio.volume = volume * masterMultiplier;
+        }
     }
 }
 
@@ -628,7 +641,8 @@ function stopPreview(immediate = false) {
 function playClickSound() {
     if (isPlaying || !clickAudio) return;
     if (useAudioContextFallback) {
-        const targetVol = (typeof isSfxMuted !== 'undefined' && isSfxMuted) ? 0 : (typeof sfxVolume !== 'undefined' ? sfxVolume : 0.8);
+        const volume = (typeof isSfxMuted !== 'undefined' && isSfxMuted) ? 0 : (typeof sfxVolume !== 'undefined' ? sfxVolume : 0.8);
+        const targetVol = volume * (typeof window.getMasterVolumeMultiplier === 'function' ? window.getMasterVolumeMultiplier() : 1);
         clickAudio.volume = targetVol;
     }
     clickAudio.currentTime = 0;
@@ -641,7 +655,8 @@ function playClickSound() {
 function playTabSwitchSound() {
     if (isPlaying || !tabSwitchAudio) return;
     if (useAudioContextFallback) {
-        const targetVol = (typeof isUiMuted !== 'undefined' && isUiMuted) ? 0 : (typeof uiVolume !== 'undefined' ? uiVolume : 0.8);
+        const volume = (typeof isUiMuted !== 'undefined' && isUiMuted) ? 0 : (typeof uiVolume !== 'undefined' ? uiVolume : 0.8);
+        const targetVol = volume * (typeof window.getMasterVolumeMultiplier === 'function' ? window.getMasterVolumeMultiplier() : 1);
         tabSwitchAudio.volume = targetVol;
     }
     tabSwitchAudio.currentTime = 0;
@@ -654,7 +669,8 @@ function playTabSwitchSound() {
 function playGameStartSound() {
     if (isPlaying || !playAudio) return;
     if (useAudioContextFallback) {
-        const targetVol = (typeof isPlaySfxMuted !== 'undefined' && isPlaySfxMuted) ? 0 : (typeof playSfxVolume !== 'undefined' ? playSfxVolume : 0.8);
+        const volume = (typeof isPlaySfxMuted !== 'undefined' && isPlaySfxMuted) ? 0 : (typeof playSfxVolume !== 'undefined' ? playSfxVolume : 0.8);
+        const targetVol = volume * (typeof window.getMasterVolumeMultiplier === 'function' ? window.getMasterVolumeMultiplier() : 1);
         playAudio.volume = targetVol;
     }
     playAudio.currentTime = 0;
@@ -677,7 +693,10 @@ function playBreakBlockSound() {
     const targetVol = (typeof isBreakBlockMuted !== 'undefined' && isBreakBlockMuted) ? 0 : (typeof breakBlockVolume !== 'undefined' ? breakBlockVolume : 0.8);
 
     if (useAudioContextFallback) {
-        audioObj.volume = targetVol;
+        const masterMultiplier = typeof window.getMasterVolumeMultiplier === 'function'
+            ? window.getMasterVolumeMultiplier()
+            : 1;
+        audioObj.volume = targetVol * masterMultiplier;
     } else if (typeof breakBlockGainNode !== 'undefined' && breakBlockGainNode && typeof audioCtx !== 'undefined' && audioCtx) {
         breakBlockGainNode.gain.setValueAtTime(targetVol, audioCtx.currentTime);
     }
@@ -696,14 +715,18 @@ function playPregameMusic() {
     }
     pregameAudio.currentTime = 0;
     pregameAudio.play().catch(() => {});
-    if (typeof audioCtx !== 'undefined' && audioCtx && pregameGainNode) {
+    if (typeof audioCtx !== 'undefined' && audioCtx && pregameGainNode && !useAudioContextFallback) {
         const now = audioCtx.currentTime;
         pregameGainNode.gain.cancelScheduledValues(now);
         pregameGainNode.gain.setValueAtTime(0, now);
         const targetVol = (typeof isPregameMuted !== 'undefined' && isPregameMuted) ? 0 : (typeof pregameVolume !== 'undefined' ? pregameVolume : 0.8);
         pregameGainNode.gain.linearRampToValueAtTime(targetVol, now + 0.5);
     } else {
-        pregameAudio.volume = (typeof isPregameMuted !== 'undefined' && isPregameMuted) ? 0 : (typeof pregameVolume !== 'undefined' ? pregameVolume : 0.8);
+        const volume = (typeof isPregameMuted !== 'undefined' && isPregameMuted) ? 0 : (typeof pregameVolume !== 'undefined' ? pregameVolume : 0.8);
+        const masterMultiplier = typeof window.getMasterVolumeMultiplier === 'function'
+            ? window.getMasterVolumeMultiplier()
+            : 1;
+        pregameAudio.volume = volume * masterMultiplier;
     }
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "cyber-beat-hopper"
-version = "1.0.8"
+version = "1.1.2"
 description = "Cyber Beat Hopper - 3D Rhythm Game by MeoTN Gaming"
 authors = ["MeoTN Gaming"]
 edition = "2021"

@@ -12,10 +12,10 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Cyber Beat Hopper")]
 [assembly: AssemblyDescription("Cyber Beat Hopper - 3D Cyberpunk Rhythm Game")]
 [assembly: AssemblyCompany("MeoTN Gaming")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
-[assembly: AssemblyInformationalVersion("1.1.0")]
-[assembly: AssemblyCopyright("Copyright © 2026 MeoTN Gaming")]
+[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
+[assembly: AssemblyInformationalVersion("1.1.2")]
+[assembly: AssemblyCopyright("Copyright © 2027 MeoTN Gaming")]
 
 namespace CyberBeatHopper
 {

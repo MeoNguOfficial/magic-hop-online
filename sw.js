@@ -4,8 +4,8 @@
 //  Chiến lược: Network-First (Ưu tiên mạng, dự phòng Cache)
 // ============================================================
 
-const STATIC_CACHE = 'magic-hop-static-v1.1.1';
-const DYNAMIC_CACHE = 'magic-hop-dynamic-v1.1.1';
+const STATIC_CACHE = 'magic-hop-static-v1.1.2';
+const DYNAMIC_CACHE = 'magic-hop-dynamic-v1.1.2';
 
 // Pre-load toàn bộ các file hệ thống cốt lõi & JS
 const CORE_ASSETS = [

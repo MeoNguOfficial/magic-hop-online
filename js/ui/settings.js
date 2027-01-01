@@ -1855,7 +1855,13 @@ function applySettings() {
         masterVolumeSlider.value = masterVolume;
         if (masterVolumeValue) masterVolumeValue.innerText = Math.round(masterVolume * 100) + '%';
     }
-    const masterMult = window.getMasterVolumeMultiplier();
+    const hasMasterBus = typeof masterGainNode !== 'undefined' && masterGainNode
+        && !(typeof useAudioContextFallback !== 'undefined' && useAudioContextFallback);
+    const masterLevel = window.getMasterVolumeMultiplier();
+    const masterMult = hasMasterBus ? 1 : masterLevel;
+    if (hasMasterBus && audioCtx) {
+        masterGainNode.gain.setTargetAtTime(masterLevel, audioCtx.currentTime, 0.05);
+    }
     if (menuVolumeSlider) {
         menuVolume = parseFloat(menuVolumeSlider.value);
         window.debouncedLocalStorageSet('menuVolume', menuVolume);
@@ -1883,7 +1889,11 @@ function applySettings() {
         window.debouncedLocalStorageSet('gameVolume', gameVolume);
         if (gameVolumeValue) gameVolumeValue.innerText = Math.round(gameVolume * 100) + '%';
         const targetVol = (isGameMuted ? 0 : gameVolume) * masterMult;
-        if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(targetVol, audioCtx.currentTime, 0.05);
+        if (gainNode && audioCtx && !useAudioContextFallback) {
+            gainNode.gain.setTargetAtTime(targetVol, audioCtx.currentTime, 0.05);
+        } else if (audio) {
+            audio.volume = targetVol;
+        }
 
         // Update low volume warning dynamically if overlay is visible
         const lowVolWarn = document.getElementById('low-volume-warning');
