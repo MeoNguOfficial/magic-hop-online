@@ -712,5 +712,8 @@
   "lc_ad_continue": "繼續觀看",
   "lc_ad_quit": "離開（不領獎勵）",
   "msg_storage_cleanup_failed": "清理儲存空間失敗：",
-  "graphics_restart_note": "注意：部分畫面設定（如 Tile 細節或畫質）需要重新啟動遊戲才能完全套用。"
+  "graphics_restart_note": "注意：部分畫面設定（如 Tile 細節或畫質）需要重新啟動遊戲才能完全套用。",
+  "smooth_fix_title": "流暢修正",
+  "smooth_fix_desc": "FPS 降低時，遊戲模擬會減速以降低負載；音樂播放速度維持不變。",
+  "smooth_fix_confirm_desc": "效能下降時遊戲會減速，但音樂仍以正常速度播放，遊戲可能會落後於節拍。只有接受這項取捨時才啟用。"
 }

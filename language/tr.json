@@ -712,5 +712,8 @@
   "lc_ad_continue": "İzlemeye Devam Et",
   "lc_ad_quit": "Çık (Ödül Yok)",
   "msg_storage_cleanup_failed": "Depolama temizleme başarısız: ",
-  "graphics_restart_note": "Not: Bazı grafik ayarlarının (ör. karo detayı veya grafik kalitesi) tam uygulanması için oyunu yeniden başlatmanız gerekir."
+  "graphics_restart_note": "Not: Bazı grafik ayarlarının (ör. karo detayı veya grafik kalitesi) tam uygulanması için oyunu yeniden başlatmanız gerekir.",
+  "smooth_fix_title": "Akıcı Düzeltme",
+  "smooth_fix_desc": "FPS düştüğünde yükü azaltmak için oyun simülasyonu yavaşlar; müzik çalma hızı değişmez.",
+  "smooth_fix_confirm_desc": "Performans düştüğünde oyun yavaşlar, müzik normal hızında devam eder. Oyun ritmin gerisinde kalabilir; yalnızca bu ödünleşimi kabul ediyorsanız etkinleştirin."
 }

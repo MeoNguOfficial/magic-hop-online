@@ -712,5 +712,8 @@
   "lc_ad_warn_desc": "Watch {s} more second(s) (10s total) to claim your revive reward. Leaving now forfeits it!",
   "lc_ad_continue": "Continue Watching",
   "lc_ad_quit": "Leave (No Reward)",
-  "msg_storage_cleanup_failed": "Storage cleanup failed: "
+  "msg_storage_cleanup_failed": "Storage cleanup failed: ",
+  "smooth_fix_title": "Smooth Fix",
+  "smooth_fix_desc": "When FPS drops, the game simulation slows to reduce load; music playback remains unchanged.",
+  "smooth_fix_confirm_desc": "This slows gameplay when performance drops while music continues at its normal speed. The game may fall behind the beat. Enable only if you accept this trade-off."
 }

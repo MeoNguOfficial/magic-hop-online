@@ -6,6 +6,7 @@
 const VALID_LOCAL_STORAGE_KEYS = new Set([
     // Core Graphics & Gameplay Settings
     'performanceModeEnabled',
+    'smoothFixEnabled',
     'graphicsQuality',
     'graphicsAPI',
     'preferDiscreteGpu',
@@ -192,6 +193,8 @@ let performanceModeEnabled = false;
 if (rawPerfMode !== null) {
     performanceModeEnabled = JSON.parse(rawPerfMode) === true;
 }
+let smoothFixEnabled = localStorage.getItem('smoothFixEnabled') === 'true';
+window.smoothFixEnabled = smoothFixEnabled;
 let currentGraphicsQuality = localStorage.getItem('graphicsQuality') || 'fhd';
 let rawAPI = 'webgl';
 let graphicsAPI = 'webgl';
@@ -2233,6 +2236,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Event Listeners cho Settings UI
     if (typeof togglePerfMode !== 'undefined' && togglePerfMode) togglePerfMode.addEventListener('change', applySettings);
+
+    const toggleSmoothFix = document.getElementById('toggle-smooth-fix');
+    if (toggleSmoothFix) {
+        toggleSmoothFix.checked = smoothFixEnabled;
+        toggleSmoothFix.addEventListener('change', () => {
+            const enableSmoothFix = () => {
+                smoothFixEnabled = true;
+                window.smoothFixEnabled = true;
+                localStorage.setItem('smoothFixEnabled', 'true');
+            };
+
+            if (!toggleSmoothFix.checked) {
+                smoothFixEnabled = false;
+                window.smoothFixEnabled = false;
+                localStorage.setItem('smoothFixEnabled', 'false');
+                return;
+            }
+
+            const title = typeof t === 'function' ? t('smooth_fix_title') : 'Smooth Fix';
+            const message = typeof t === 'function'
+                ? t('smooth_fix_confirm_desc')
+                : 'When performance drops, this slows gameplay while the music continues at normal speed. The game may fall behind the beat.';
+            if (typeof showCyberModal === 'function') {
+                showCyberModal({
+                    title,
+                    message,
+                    type: 'confirm',
+                    confirmText: typeof t === 'function' ? t('btn_confirm') : 'Enable',
+                    cancelText: typeof t === 'function' ? t('btn_cancel') : 'Cancel',
+                    onConfirm: enableSmoothFix,
+                    onCancel: () => { toggleSmoothFix.checked = false; }
+                });
+            } else if (window.confirm(message)) {
+                enableSmoothFix();
+            } else {
+                toggleSmoothFix.checked = false;
+            }
+        });
+    }
 
     const fontSizeSelect = document.getElementById('settings-font-size-select');
     if (fontSizeSelect) {

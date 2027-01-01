@@ -712,5 +712,8 @@
   "lc_ad_continue": "Verder kijken",
   "lc_ad_quit": "Stoppen (Geen beloning)",
   "msg_storage_cleanup_failed": "Opslag opschonen mislukt: ",
-  "graphics_restart_note": "Opmerking: sommige grafische instellingen (zoals Tile-detail of beeldkwaliteit) vereisen een herstart van de game."
+  "graphics_restart_note": "Opmerking: sommige grafische instellingen (zoals Tile-detail of beeldkwaliteit) vereisen een herstart van de game.",
+  "smooth_fix_title": "Vloeiendheidsfix",
+  "smooth_fix_desc": "Bij een lage FPS vertraagt de gamesimulatie om de belasting te verlagen; de muziek blijft op dezelfde snelheid spelen.",
+  "smooth_fix_confirm_desc": "De gameplay vertraagt bij lagere prestaties, terwijl de muziek op normale snelheid doorgaat. De game kan achterlopen op de beat. Schakel dit alleen in als je dat accepteert."
 }

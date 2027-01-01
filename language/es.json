@@ -712,5 +712,8 @@
   "lc_ad_continue": "Seguir viendo",
   "lc_ad_quit": "Salir (Sin recompensa)",
   "msg_storage_cleanup_failed": "Error al limpiar el almacenamiento: ",
-  "graphics_restart_note": "Nota: Algunos ajustes gráficos (como detalle de bloques o calidad) requieren reiniciar el juego para aplicarse por completo."
+  "graphics_restart_note": "Nota: Algunos ajustes gráficos (como detalle de bloques o calidad) requieren reiniciar el juego para aplicarse por completo.",
+  "smooth_fix_title": "Corrección fluida",
+  "smooth_fix_desc": "Si bajan los FPS, la simulación del juego se ralentiza para reducir la carga; la música mantiene su velocidad.",
+  "smooth_fix_confirm_desc": "El juego se ralentiza cuando baja el rendimiento, pero la música sigue a su velocidad normal. El juego puede quedar atrasado respecto al ritmo. Actívalo solo si aceptas este inconveniente."
 }

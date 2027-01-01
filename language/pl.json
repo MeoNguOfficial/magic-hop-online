@@ -712,5 +712,8 @@
   "lc_ad_continue": "Oglądaj dalej",
   "lc_ad_quit": "Wyjdź (Brak nagrody)",
   "msg_storage_cleanup_failed": "Nie udało się wyczyścić pamięci: ",
-  "graphics_restart_note": "Uwaga: niektóre ustawienia graficzne (np. detale kafelków lub jakość) wymagają ponownego uruchomienia gry."
+  "graphics_restart_note": "Uwaga: niektóre ustawienia graficzne (np. detale kafelków lub jakość) wymagają ponownego uruchomienia gry.",
+  "smooth_fix_title": "Płynniejsza gra",
+  "smooth_fix_desc": "Gdy FPS spada, symulacja gry zwalnia, aby zmniejszyć obciążenie; prędkość muzyki pozostaje bez zmian.",
+  "smooth_fix_confirm_desc": "Przy spadku wydajności gra zwalnia, a muzyka nadal odtwarzana jest w normalnym tempie. Gra może nie nadążać za rytmem. Włącz tę opcję tylko wtedy, gdy akceptujesz ten kompromis."
 }

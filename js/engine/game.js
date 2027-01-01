@@ -3544,6 +3544,8 @@ const FIXED_DT = 1 / MAX_GAME_FPS;
 const MAX_FRAME_DELTA = 0.05;
 const MAX_SIMULATION_STEPS = Math.floor(MAX_FRAME_DELTA / FIXED_DT);
 let _physicsAccumulator = 0;
+let _smoothFixFrameTime = 1 / 60;
+let _smoothFixScale = 1;
 
 function animate(rafTime) {
     requestAnimationFrame(animate);
@@ -3579,6 +3581,19 @@ function animate(rafTime) {
     }
     const frameDelta = Math.min(MAX_FRAME_DELTA, Math.max(0, Number.isFinite(rawDelta) ? rawDelta : 0));
     _smoothedFrameDelta = frameDelta;
+
+    const smoothFixActive = window.smoothFixEnabled === true && isPlaying && !isPaused;
+    if (smoothFixActive && frameDelta > 0) {
+        const frameTimeAlpha = 1 - Math.exp(-frameDelta / 0.8);
+        _smoothFixFrameTime += (frameDelta - _smoothFixFrameTime) * frameTimeAlpha;
+        const estimatedFps = 1 / Math.max(_smoothFixFrameTime, 1 / MAX_GAME_FPS);
+        const targetScale = Math.max(0.35, Math.min(1, estimatedFps / 45));
+        _smoothFixScale += (targetScale - _smoothFixScale) * Math.min(1, frameDelta * 2);
+    } else {
+        _smoothFixFrameTime = 1 / 60;
+        _smoothFixScale = 1;
+    }
+    const simulationFrameDelta = smoothFixActive ? frameDelta * _smoothFixScale : frameDelta;
 
     if (window.AdaptivePerformanceManager) {
         window.AdaptivePerformanceManager.tick(now, isPlaying, typeof gameSpeed !== 'undefined' ? gameSpeed : 1.0);
@@ -3662,7 +3677,7 @@ function animate(rafTime) {
     if (isPaused || (isStartMenuOpaqueIdle && !isPlaying)) {
         _physicsAccumulator = 0;
     } else {
-        _physicsAccumulator = Math.min(MAX_FRAME_DELTA, _physicsAccumulator + frameDelta);
+        _physicsAccumulator = Math.min(MAX_FRAME_DELTA, _physicsAccumulator + simulationFrameDelta);
     }
 
     const simulationSteps = Math.min(

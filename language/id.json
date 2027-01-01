@@ -712,5 +712,8 @@
   "lc_ad_continue": "Lanjut Menonton",
   "lc_ad_quit": "Keluar (Tanpa Hadiah)",
   "msg_storage_cleanup_failed": "Gagal membersihkan penyimpanan: ",
-  "graphics_restart_note": "Catatan: Beberapa pengaturan grafis (seperti detail Tile atau kualitas grafis) memerlukan restart game agar diterapkan penuh."
+  "graphics_restart_note": "Catatan: Beberapa pengaturan grafis (seperti detail Tile atau kualitas grafis) memerlukan restart game agar diterapkan penuh.",
+  "smooth_fix_title": "Perbaikan Kelancaran",
+  "smooth_fix_desc": "Saat FPS turun, simulasi game melambat untuk mengurangi beban; pemutaran musik tetap normal.",
+  "smooth_fix_confirm_desc": "Game akan melambat saat performa turun, sementara musik tetap berjalan dengan kecepatan normal. Game dapat tertinggal dari beat. Aktifkan hanya jika Anda menerima konsekuensi ini."
 }

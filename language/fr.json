@@ -712,5 +712,8 @@
   "lc_ad_continue": "Continuer à regarder",
   "lc_ad_quit": "Quitter (Sans récompense)",
   "msg_storage_cleanup_failed": "Échec du nettoyage du stockage : ",
-  "graphics_restart_note": "Remarque : certains paramètres graphiques (détail des tuiles ou qualité) nécessitent de redémarrer le jeu pour s’appliquer."
+  "graphics_restart_note": "Remarque : certains paramètres graphiques (détail des tuiles ou qualité) nécessitent de redémarrer le jeu pour s’appliquer.",
+  "smooth_fix_title": "Fluidité adaptative",
+  "smooth_fix_desc": "Si les FPS baissent, la simulation du jeu ralentit pour réduire la charge ; la musique conserve sa vitesse.",
+  "smooth_fix_confirm_desc": "Le jeu ralentit lorsque les performances baissent, mais la musique continue à vitesse normale. Le jeu peut prendre du retard sur le rythme. Activez cette option uniquement si cela vous convient."
 }

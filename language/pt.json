@@ -712,5 +712,8 @@
   "lc_ad_continue": "Continuar assistindo",
   "lc_ad_quit": "Sair (Sem recompensa)",
   "msg_storage_cleanup_failed": "Falha ao limpar o armazenamento: ",
-  "graphics_restart_note": "Nota: Algumas configurações gráficas (como detalhe dos blocos ou qualidade) exigem reiniciar o jogo para aplicar totalmente."
+  "graphics_restart_note": "Nota: Algumas configurações gráficas (como detalhe dos blocos ou qualidade) exigem reiniciar o jogo para aplicar totalmente.",
+  "smooth_fix_title": "Correção de fluidez",
+  "smooth_fix_desc": "Quando o FPS cai, a simulação do jogo desacelera para reduzir a carga; a velocidade da música não muda.",
+  "smooth_fix_confirm_desc": "O jogo desacelera quando o desempenho cai, enquanto a música continua na velocidade normal. O jogo pode ficar atrasado em relação à batida. Ative apenas se aceitar essa troca."
 }

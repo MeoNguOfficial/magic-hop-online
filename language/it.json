@@ -712,5 +712,8 @@
   "lc_ad_continue": "Continua a guardare",
   "lc_ad_quit": "Esci (Nessuna ricompensa)",
   "msg_storage_cleanup_failed": "Pulizia memoria non riuscita: ",
-  "graphics_restart_note": "Nota: alcune impostazioni grafiche (dettaglio blocchi o qualità) richiedono il riavvio del gioco per essere applicate."
+  "graphics_restart_note": "Nota: alcune impostazioni grafiche (dettaglio blocchi o qualità) richiedono il riavvio del gioco per essere applicate.",
+  "smooth_fix_title": "Fluidità adattiva",
+  "smooth_fix_desc": "Quando gli FPS calano, la simulazione del gioco rallenta per ridurre il carico; la musica mantiene la sua velocità.",
+  "smooth_fix_confirm_desc": "Il gioco rallenta quando le prestazioni calano, mentre la musica continua alla velocità normale. Il gioco potrebbe restare indietro rispetto al beat. Attiva solo se accetti questo compromesso."
 }

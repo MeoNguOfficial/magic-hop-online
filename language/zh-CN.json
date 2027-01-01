@@ -712,5 +712,8 @@
   "lc_ad_continue": "继续观看",
   "lc_ad_quit": "退出（不领奖励）",
   "msg_storage_cleanup_failed": "清理存储失败：",
-  "graphics_restart_note": "注意：部分画面设置（如 Tile 细节或画质）需要重启游戏才能完全生效。"
+  "graphics_restart_note": "注意：部分画面设置（如 Tile 细节或画质）需要重启游戏才能完全生效。",
+  "smooth_fix_title": "流畅修正",
+  "smooth_fix_desc": "FPS 降低时，游戏模拟会减速以降低负载；音乐播放速度保持不变。",
+  "smooth_fix_confirm_desc": "性能下降时游戏会减速，但音乐仍以正常速度播放，游戏可能会落后于节拍。只有接受这一取舍时才启用。"
 }

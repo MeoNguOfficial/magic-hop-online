@@ -712,5 +712,8 @@
   "lc_ad_continue": "Terus Menonton",
   "lc_ad_quit": "Keluar (Tiada Ganjaran)",
   "msg_storage_cleanup_failed": "Pembersihan storan gagal: ",
-  "graphics_restart_note": "Nota: Sesetengah tetapan grafik (seperti perincian Tile atau kualiti grafik) memerlukan mula semula permainan."
+  "graphics_restart_note": "Nota: Sesetengah tetapan grafik (seperti perincian Tile atau kualiti grafik) memerlukan mula semula permainan.",
+  "smooth_fix_title": "Pelarasan Lancar",
+  "smooth_fix_desc": "Apabila FPS menurun, simulasi permainan diperlahankan untuk mengurangkan beban; kelajuan muzik tidak berubah.",
+  "smooth_fix_confirm_desc": "Permainan akan menjadi perlahan apabila prestasi menurun, manakala muzik terus dimainkan pada kelajuan biasa. Permainan mungkin ketinggalan daripada rentak. Aktifkan hanya jika anda menerima kesan ini."
 }

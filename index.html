@@ -110,8 +110,8 @@
     </script>
 
     <!-- ANTI DEVTOOLS & CONSOLE GATEWAY (ADMIN ONLY) -->
-    <!-- <script src="js/libs/disable-devtool.min.js"></script> -->
-    <!-- <script src="js/core/app-main.js"></script> -->
+    <script src="js/libs/disable-devtool.min.js"></script>
+    <script src="js/core/app-main.js"></script>
 
     <meta charset="UTF-8">
     <meta name="color-scheme" content="dark">
@@ -3230,6 +3230,18 @@
                                             tối đa bằng cách tạm thời tắt các hiệu ứng đồ họa nặng.</span>
                                     </div>
                                     <input type="checkbox" id="toggle-perf-mode" class="accent-yellow-400 w-4 h-4">
+                                </label>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label
+                                    class="flex items-center justify-between text-xs text-cyan-300 cursor-pointer p-2 rounded bg-cyan-950/20 border border-cyan-500/30 hover:border-cyan-400 transition-colors">
+                                    <div class="flex flex-col pr-2">
+                                        <span class="font-bold uppercase text-cyan-200"
+                                            data-i18n="smooth_fix_title">Smooth Fix</span>
+                                        <span class="text-[9px] text-gray-400" data-i18n="smooth_fix_desc">When FPS drops, the game simulation slows to reduce load; music playback remains unchanged.</span>
+                                    </div>
+                                    <input type="checkbox" id="toggle-smooth-fix" class="accent-cyan-400 w-4 h-4">
                                 </label>
                             </div>
 
