@@ -33,19 +33,25 @@ function getScoreMode() {
 window.getScoreMode = getScoreMode;
 
 function getScoreCacheKey(songIndex) {
-    return `${songIndex}_${getScoreMode()}`;
+    const gameMode = window.rhythmScoreMode || 'hopper';
+    return `${songIndex}_${getScoreMode()}${gameMode === 'hopper' ? '' : `_${gameMode}`}`;
 }
 window.getScoreCacheKey = getScoreCacheKey;
 
+function getScoreRecordKey(songIndex, gameMode) {
+    return gameMode === 'hopper' ? songIndex : `${songIndex}:${gameMode}`;
+}
+
 async function getLocalBestScore(songIndex) {
+    const gameMode = window.rhythmScoreMode || 'hopper';
+    const mode = getScoreMode();
     const db = await initDB();
     return new Promise((resolve) => {
         const transaction = db.transaction(STORE_NAME, "readonly");
         const store = transaction.objectStore(STORE_NAME);
-        const request = store.get(songIndex);
+        const request = store.get(getScoreRecordKey(songIndex, gameMode));
         request.onsuccess = () => {
             if (request.result) {
-                const mode = getScoreMode();
                 let propName = 'score';
                 if (mode === 'easy') propName = 'easyScore';
                 else if (mode === 'asian') propName = 'asianScore';
@@ -71,68 +77,8 @@ async function getLocalBestScore(songIndex) {
 }
 
 async function getBestScore(songIndex) {
-    const mode = getScoreMode();
-    let backendScore = null;
-
-    try {
-        const token = localStorage.getItem('auth_token');
-        if (token && window.ApiService && typeof window.ApiService.getScores === 'function') {
-            const songList = (typeof activePlaylist !== 'undefined' && activePlaylist) || (typeof playlist !== 'undefined' && playlist) || (typeof songs !== 'undefined' && songs) || [];
-            const targetSong = songList[songIndex];
-
-            if (targetSong && (targetSong.id || targetSong.beatmap_id)) {
-                const beatmapId = targetSong.id || targetSong.beatmap_id;
-                let currentUserId = null;
-                try {
-                    const rawAuthUser = localStorage.getItem('auth_user');
-                    if (rawAuthUser) currentUserId = JSON.parse(rawAuthUser)?.id;
-                } catch (e) { }
-                const scoreQueryParams = { beatmap_id: beatmapId, limit: 100 };
-                if (currentUserId) scoreQueryParams.user_id = currentUserId;
-                const res = await window.ApiService.getScores(scoreQueryParams).catch(() => null);
-                const scoresData = res?.data?.data || res?.data || [];
-
-                if (Array.isArray(scoresData) && scoresData.length > 0) {
-                    let maxBackendScore = 0;
-                    let foundBackend = false;
-
-                    scoresData.forEach(item => {
-                        let targetVal = 0;
-                        if (mode === 'easy') {
-                            targetVal = (item.easy_mode_score !== undefined && item.easy_mode_score !== null) ? (parseInt(item.easy_mode_score, 10) || 0) : 0;
-                        } else if (mode === 'hard') {
-                            targetVal = (item.hard_mode_score !== undefined && item.hard_mode_score !== null) ? (parseInt(item.hard_mode_score, 10) || 0) : (parseInt(item.rage_score, 10) || 0);
-                        } else if (mode === 'asian') {
-                            targetVal = (item.asian_mode_score !== undefined && item.asian_mode_score !== null) ? (parseInt(item.asian_mode_score, 10) || 0) : 0;
-                        } else {
-                            targetVal = (item.score !== undefined && item.score !== null) ? (parseInt(item.score, 10) || 0) : 0;
-                        }
-
-                        if (targetVal > 0) {
-                            maxBackendScore = Math.max(maxBackendScore, targetVal);
-                            foundBackend = true;
-                        }
-                    });
-
-                    if (foundBackend) {
-                        backendScore = maxBackendScore;
-                    }
-                }
-            }
-        }
-    } catch (err) {
-        console.warn('[Score] Không thể kết nối Backend Server để lấy kỷ lục:', err);
-    }
-
-    const localScore = await getLocalBestScore(songIndex);
     const cacheKey = getScoreCacheKey(songIndex);
-
-    if (backendScore !== null) {
-        saveBestScore(songIndex, backendScore).catch(() => { });
-        cachedBestScores[cacheKey] = backendScore;
-        return backendScore;
-    }
-
+    const localScore = await getLocalBestScore(songIndex);
     cachedBestScores[cacheKey] = localScore;
     return localScore;
 }
@@ -188,6 +134,10 @@ function renderBestScoreUI(songIndex) {
 window.renderBestScoreUI = renderBestScoreUI;
 
 async function saveBestScore(songIndex, score, isPassed = false) {
+    const gameMode = window.rhythmScoreMode || 'hopper';
+    const recordKey = getScoreRecordKey(songIndex, gameMode);
+    const cacheKey = getScoreCacheKey(songIndex);
+    const mode = getScoreMode();
     const isHelper = typeof isAnyHelperModeActive === 'function' ? isAnyHelperModeActive() : (
         ((typeof relaxModeEnabled !== 'undefined' && relaxModeEnabled) || localStorage.getItem('relaxModeEnabled') === 'true') ||
         ((typeof botAssistEnabled !== 'undefined' && botAssistEnabled) || localStorage.getItem('botAssistEnabled') === 'true') ||
@@ -204,17 +154,15 @@ async function saveBestScore(songIndex, score, isPassed = false) {
     try {
         const transaction = db.transaction(STORE_NAME, "readonly");
         const store = transaction.objectStore(STORE_NAME);
-        const req = store.get(songIndex);
+        const req = store.get(recordKey);
         oldRecord = await new Promise((resolve) => {
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => resolve(null);
         });
     } catch (e) { }
 
-    const mode = getScoreMode();
-
     let updatedRecord = {
-        songIndex,
+        songIndex: recordKey,
         easyScore: oldRecord && oldRecord.easyScore !== undefined ? oldRecord.easyScore : btoa("0"),
         score: oldRecord && oldRecord.score !== undefined ? oldRecord.score : btoa("0"),
         rageScore: oldRecord && oldRecord.rageScore !== undefined ? oldRecord.rageScore : btoa("0"),
@@ -225,8 +173,14 @@ async function saveBestScore(songIndex, score, isPassed = false) {
         isAsianModePassed: oldRecord && oldRecord.isAsianModePassed ? true : false,
     };
 
-    const targetSong = (typeof activePlaylist !== 'undefined' && activePlaylist[songIndex]) ||
-        (typeof playlist !== 'undefined' && playlist[songIndex]);
+    const targetSong = gameMode === 'hopper' && ((typeof activePlaylist !== 'undefined' && activePlaylist[songIndex]) ||
+        (typeof playlist !== 'undefined' && playlist[songIndex]));
+
+    const previousFlags = {};
+    if (targetSong) {
+        ['is_easy_mode_passed', 'is_normal_mode_passed', 'is_hard_mode_passed', 'is_asian_mode_passed', 'is_passed']
+            .forEach(key => { previousFlags[key] = targetSong[key]; });
+    }
 
     if (isPassed) {
         if (mode === 'easy') {
@@ -263,9 +217,15 @@ async function saveBestScore(songIndex, score, isPassed = false) {
         const store = transaction.objectStore(STORE_NAME);
         store.put(updatedRecord);
 
-        const cacheKey = getScoreCacheKey(songIndex);
         cachedBestScores[cacheKey] = Math.max(currentVal, score);
-        return true;
+        // Trả về hàm hoàn tác, dùng khi điểm bị từ chối vì nghi gian lận
+        return () => {
+            const revertStore = db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME);
+            if (oldRecord) revertStore.put(oldRecord);
+            else revertStore.delete(recordKey);
+            cachedBestScores[cacheKey] = currentVal;
+            if (targetSong) Object.assign(targetSong, previousFlags);
+        };
     } catch (e) {
         return false;
     }

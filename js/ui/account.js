@@ -59,112 +59,48 @@ if (typeof window.showCyberModal !== 'function') {
 
 // Trạng thái chat đã được di chuyển sang js/chat.js
 
-// Hàm tìm kiếm sâu đệ quy để bắt dính các key trong cấu trúc JSON lồng nhau từ Laravel
-function findKeyDeep(obj, keyToFind) {
-    if (!obj || typeof obj !== 'object') return null;
-    if (keyToFind in obj) return obj[keyToFind];
-    for (let k in obj) {
-        if (Object.prototype.hasOwnProperty.call(obj, k) && typeof obj[k] === 'object') {
-            let found = findKeyDeep(obj[k], keyToFind);
-            if (found !== null) return found;
-        }
-    }
-    return null;
+// --- CẤM XẾP HẠNG (BAN): vẫn đăng nhập và chơi bình thường, khác với khóa tài khoản (lock) ---
+function getRankingBan(user) {
+    if (!user || !(user.is_banned === true || user.is_banned == 1)) return null;
+    const until = user.banned_until ? new Date(user.banned_until) : null;
+    if (until && until <= new Date()) return null;
+    return { until, reason: user.banned_reason || '' };
 }
 
-// Bộ chuyển đổi ngày tháng tương thích đa trình duyệt và an toàn với Safari
-function parseBannedDate(dateStr) {
-    if (!dateStr) return null;
-    if (/^\d+$/.test(dateStr)) {
-        return new Date(parseInt(dateStr, 10));
-    }
-    let s = String(dateStr).trim();
-    let date = new Date(s);
-    if (isNaN(date.getTime())) {
-        date = new Date(s.replace(' ', 'T'));
-    }
-    if (isNaN(date.getTime())) {
-        // Fallback tự tách chuỗi MySQL DateTime "YYYY-MM-DD HH:MM:SS"
-        const parts = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s+|T)(\d{1,2}):(\d{1,2}):(\d{1,2})/);
-        if (parts) {
-            date = new Date(
-                parseInt(parts[1], 10),
-                parseInt(parts[2], 10) - 1,
-                parseInt(parts[3], 10),
-                parseInt(parts[4], 10),
-                parseInt(parts[5], 10),
-                parseInt(parts[6], 10)
-            );
-        }
-    }
-    return isNaN(date.getTime()) ? null : date;
+function rankingBanHtml(ban) {
+    const vi = activeLang === 'vi';
+    const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+    const duration = ban.until
+        ? `${vi ? 'Đến' : 'Until'} ${ban.until.toLocaleString(vi ? 'vi-VN' : 'en-US')}`
+        : (vi ? 'Vĩnh viễn' : 'Permanent');
+    return `<p class="text-yellow-300 font-bold uppercase">${vi ? 'Bạn đang bị cấm xếp hạng' : 'You are banned from ranking'}</p>
+        <p class="mt-1">${vi ? 'Bạn vẫn chơi được, nhưng điểm không được lưu lên bảng xếp hạng.' : 'You can still play, but scores are not saved to the leaderboard.'}</p>
+        ${ban.reason ? `<p class="mt-1">${vi ? 'Lý do' : 'Reason'}: ${escape(ban.reason)}</p>` : ''}
+        <p class="mt-1 text-cyan-300">${vi ? 'Thời hạn' : 'Duration'}: ${duration}</p>`;
 }
 
-// --- HÀM HIỂN THỊ THÔNG BÁO BAN TÙY CHỈNH KÈM THỜI GIAN & LÝ DO TRỰC QUAN ---
-function handleBannedError(error) {
-    const responseData = error.response?.data || {};
+let shownRankingBanKey = null;
 
-    // Tìm kiếm sâu toàn diện để lôi các thuộc tính phạt ra ngoài bất kể độ sâu JSON
-    const rawBannedUntil = findKeyDeep(responseData, 'banned_until') || findKeyDeep(responseData, 'ban_until');
-    const rawReason = findKeyDeep(responseData, 'reason') || findKeyDeep(responseData, 'banned_reason') || findKeyDeep(responseData, 'ban_reason');
-
-    const bannedUntilDate = parseBannedDate(rawBannedUntil);
-    const reason = rawReason || responseData.message || "Phát hiện vi phạm quy định trò chơi!";
-
-    let remainingText = "";
-    if (bannedUntilDate) {
-        const timeDiff = bannedUntilDate - new Date();
-        if (timeDiff > 0) {
-            const secs = Math.floor(timeDiff / 1000);
-            const mins = Math.floor(secs / 60);
-            const hours = Math.floor(mins / 60);
-            const days = Math.floor(hours / 24);
-
-            if (activeLang === 'vi') {
-                remainingText = `${days > 0 ? days + ' ngày ' : ''}${hours % 24 > 0 ? (hours % 24) + ' giờ ' : ''}${mins % 60 > 0 ? (mins % 60) + ' phút ' : ''}${secs % 60} giây`;
-            } else {
-                remainingText = `${days > 0 ? days + 'd ' : ''}${hours % 24 > 0 ? (hours % 24) + 'h ' : ''}${mins % 60 > 0 ? (mins % 60) + 'm ' : ''}${secs % 60}s`;
-            }
-        } else {
-            remainingText = activeLang === 'vi' ? "Đã hết hạn (Vui lòng đăng nhập lại)" : "Expired (Please re-login)";
-        }
-    } else {
-        remainingText = activeLang === 'vi' ? "Vĩnh viễn (Permanent)" : "Permanent";
-    }
-
-    let msg = "";
-    if (activeLang === 'vi') {
-        msg = `<div class="text-left space-y-2.5 font-orbitron text-[11px] leading-relaxed">
-            <p class="text-red-400 font-bold text-center text-xs uppercase mb-3 border-b border-red-500/20 pb-1">Tài khoản của bạn đã bị khóa!</p>
-            <div class="bg-red-950/20 border border-red-500/20 p-2.5 rounded-lg">
-                <span class="text-[9px] text-red-400 font-bold uppercase tracking-wider block">📝 Lý do phạt:</span>
-                <span class="text-white font-bold mt-1 block">${reason}</span>
-            </div>
-            <div class="bg-cyan-950/20 border border-cyan-500/20 p-2.5 rounded-lg">
-                <span class="text-[9px] text-cyan-400 font-bold uppercase tracking-wider block">⏱️ Thời hạn còn lại:</span>
-                <span class="text-cyan-300 font-bold mt-1 block">${remainingText}</span>
-            </div>
-        </div>`;
-    } else {
-        msg = `<div class="text-left space-y-2.5 font-orbitron text-[11px] leading-relaxed">
-            <p class="text-red-400 font-bold text-center text-xs uppercase mb-3 border-b border-red-500/20 pb-1">Your account has been banned!</p>
-            <div class="bg-red-950/20 border border-red-500/20 p-2.5 rounded-lg">
-                <span class="text-[9px] text-red-400 font-bold uppercase tracking-wider block">📝 Reason:</span>
-                <span class="text-white font-bold mt-1 block">${reason}</span>
-            </div>
-            <div class="bg-cyan-950/20 border border-cyan-500/20 p-2.5 rounded-lg">
-                <span class="text-[9px] text-cyan-400 font-bold uppercase tracking-wider block">⏱️ Remaining time:</span>
-                <span class="text-cyan-300 font-bold mt-1 block">${remainingText}</span>
-            </div>
-        </div>`;
-    }
-
+// Mỗi án phạt chỉ tự bật một lần; force dùng khi điểm vừa bị server từ chối
+function showRankingBanWarning(user, force = false) {
+    const ban = getRankingBan(user);
+    if (!ban) return;
+    const key = `${user.id}|${user.banned_until || ''}`;
+    if (!force && key === shownRankingBanKey) return;
+    shownRankingBanKey = key;
     showCyberModal({
-        title: activeLang === 'vi' ? "TÀI KHOẢN BỊ KHÓA" : "ACCOUNT BANNED",
-        message: msg,
+        title: activeLang === 'vi' ? 'CẢNH BÁO XẾP HẠNG' : 'RANKING WARNING',
+        message: rankingBanHtml(ban),
         type: 'alert'
     });
 }
+
+function handleScoreBanned(data) {
+    const user = { ...getAuthUser(), is_banned: true, banned_until: data.banned_until, banned_reason: data.reason };
+    localStorage.setItem('auth_user', JSON.stringify(user));
+    showRankingBanWarning(user, true);
+}
+window.handleScoreBanned = handleScoreBanned;
 
 // --- HÀM GIẢI MÃ THÔNG TIN USER ĐA TẦNG AN TOÀN (CRASH-PROOF) ---
 function getAuthUser() {
@@ -294,15 +230,9 @@ async function syncServerDataToLocal(userId) {
         const tx = db.transaction("highScores", "readwrite");
         const store = tx.objectStore("highScores");
 
-        // Xóa hoàn toàn kỷ lục cũ trên IndexedDB thiết bị để nạp dữ liệu sạch từ Server tài khoản mới
-        await new Promise((resolve) => {
-            const clearReq = store.clear();
-            clearReq.onsuccess = resolve;
-            clearReq.onerror = resolve;
-        });
-
         const mergedScores = {};
         serverScores.forEach(s => {
+            if (s.game_mode && s.game_mode !== 'hopper') return;
             if (typeof playlist !== 'undefined') {
                 const rawBeatmapId = s.beatmap_id ?? s.beatmapId ?? s.song_id ?? s.songId ?? s.map_id ?? s.beatmap?.id ?? s.song?.id ?? s.beatmap?.beatmap_id;
                 const targetBeatmapId = (rawBeatmapId !== undefined && rawBeatmapId !== null) ? String(rawBeatmapId) : null;
@@ -326,7 +256,7 @@ async function syncServerDataToLocal(userId) {
                     }
 
                     const easyVal = parseInt(s.easy_mode_score, 10) || 0;
-                    const normVal = parseInt(s.score, 10) || 0;
+                    const normVal = s.game_mode ? 0 : (parseInt(s.score, 10) || 0);
                     const hardVal = parseInt(s.hard_mode_score ?? s.rage_score, 10) || 0;
                     const asianVal = parseInt(s.asian_mode_score, 10) || 0;
 
@@ -346,18 +276,19 @@ async function syncServerDataToLocal(userId) {
         Object.keys(mergedScores).forEach(songIdxStr => {
             const songIdx = parseInt(songIdxStr, 10);
             const ms = mergedScores[songIdx];
-            const record = {
-                songIndex: songIdx,
-                easyScore: ms.easyScore > 0 ? btoa(ms.easyScore.toString()) : undefined,
-                isEasyModePassed: ms.easyPassed ? true : false,
-                score: ms.normalScore > 0 ? btoa(ms.normalScore.toString()) : undefined,
-                isNormalModePassed: ms.normalPassed ? true : false,
-                rageScore: ms.rageScore > 0 ? btoa(ms.rageScore.toString()) : undefined,
-                isRageModePassed: ms.ragePassed ? true : false,
-                asianScore: ms.asianScore > 0 ? btoa(ms.asianScore.toString()) : undefined,
-                isAsianModePassed: ms.asianPassed ? true : false,
+            const req = store.get(songIdx);
+            req.onsuccess = () => {
+                const record = req.result || { songIndex: songIdx };
+                if (ms.easyScore > 0) record.easyScore = btoa(ms.easyScore.toString());
+                if (ms.normalScore > 0) record.score = btoa(ms.normalScore.toString());
+                if (ms.rageScore > 0) record.rageScore = btoa(ms.rageScore.toString());
+                if (ms.asianScore > 0) record.asianScore = btoa(ms.asianScore.toString());
+                if (ms.easyPassed) record.isEasyModePassed = true;
+                if (ms.normalPassed) record.isNormalModePassed = true;
+                if (ms.ragePassed) record.isRageModePassed = true;
+                if (ms.asianPassed) record.isAsianModePassed = true;
+                store.put(record);
             };
-            store.put(record);
 
             if (typeof playlist !== 'undefined' && playlist[songIdx]) {
                 const targetSong = playlist[songIdx];
@@ -374,7 +305,7 @@ async function syncServerDataToLocal(userId) {
 }
 window.syncServerDataToLocal = syncServerDataToLocal;
 
-async function checkLoginStatus(forceRefresh = false) {
+async function checkLoginStatus(forceRefresh = false, promptSettings = false) {
     const token = localStorage.getItem('auth_token');
     const tokenExp = localStorage.getItem('auth_token_exp');
 
@@ -396,30 +327,17 @@ async function checkLoginStatus(forceRefresh = false) {
             if (userData) {
                 localStorage.setItem('auth_user', JSON.stringify(userData));
                 saveAccountToSavedList(userData, token, tokenExp);
-                renderLoggedInState(userData);
+                renderLoggedInState(userData, promptSettings && !response.isCached && !!userData.setting);
+                showRankingBanWarning(userData);
                 syncServerDataToLocal(userData.id);
                 if (typeof window.preloadBackendAndPassedStatusOnStartup === 'function') {
                     window.preloadBackendAndPassedStatusOnStartup();
                 }
+                return !response.isCached;
             } else {
                 throw new Error("Không có dữ liệu user");
             }
         } catch (error) {
-            const responseData = error.response?.data || {};
-            const isBanned = findKeyDeep(responseData, 'is_banned') === true ||
-                findKeyDeep(responseData, 'is_banned') == 1 ||
-                findKeyDeep(responseData, 'banned_until') !== null && findKeyDeep(responseData, 'banned_until') !== undefined ||
-                responseData.message?.toLowerCase().includes('ban');
-
-            if (isBanned) {
-                handleBannedError(error);
-                localStorage.removeItem('auth_token');
-                localStorage.removeItem('auth_token_exp');
-                localStorage.removeItem('auth_user');
-                goToLoggedOutOrSwitchState();
-                return;
-            }
-
             const cachedUser = getAuthUser();
             if (cachedUser && cachedUser.id) {
                 renderLoggedInState(cachedUser);
@@ -427,6 +345,7 @@ async function checkLoginStatus(forceRefresh = false) {
                 if (typeof window.preloadBackendAndPassedStatusOnStartup === 'function') {
                     window.preloadBackendAndPassedStatusOnStartup();
                 }
+                return false;
             } else {
                 goToLoggedOutOrSwitchState();
             }
@@ -436,7 +355,7 @@ async function checkLoginStatus(forceRefresh = false) {
     }
 }
 
-function renderLoggedInState(user) {
+function renderLoggedInState(user, promptSettings = false) {
     const container = document.getElementById('account-tab-content');
     if (!container) return;
 
@@ -453,7 +372,16 @@ function renderLoggedInState(user) {
             
             <!-- ACCOUNT SUBTAB CONTENT -->
             <div id="subtab-content-account" class="space-y-3 animate-fade-in">
-                <div class="bg-black/40 border border-cyan-500/30 rounded-xl p-5 text-center shadow-lg shadow-cyan-500/10 mt-1 mb-1">
+                ${promptSettings ? `
+                <div id="settings-sync-prompt" class="bg-cyan-950/30 border border-cyan-500/30 rounded-lg p-3 text-xs text-gray-300">
+                    <p>${activeLang === 'vi' ? 'Áp dụng cài đặt đã lưu trên tài khoản cho thiết bị này?' : 'Apply saved account settings to this device?'}</p>
+                    <div class="flex gap-3 mt-2">
+                        <button id="settings-prompt-apply" class="text-cyan-400">${activeLang === 'vi' ? 'Áp dụng' : 'Apply'}</button>
+                        <button id="settings-prompt-dismiss" class="text-gray-400">${activeLang === 'vi' ? 'Để sau' : 'Not now'}</button>
+                    </div>
+                </div>` : ''}
+                <div class="relative bg-black/40 border border-cyan-500/30 rounded-xl p-5 text-center shadow-lg shadow-cyan-500/10 mt-1 mb-1">
+                    <button id="btn-account-refresh" type="button" class="absolute top-2 right-2 py-1 px-2 text-[10px] font-bold text-cyan-400 border border-cyan-500/30 hover:bg-cyan-950/20 rounded-lg uppercase font-orbitron transition-all">↻ ${activeLang === 'vi' ? 'Làm mới' : 'Refresh'}</button>
                     <div class="w-14 h-14 mx-auto bg-cyan-900/50 border-2 border-cyan-400/50 rounded-full flex items-center justify-center mb-3 shadow-[0_0_15px_rgba(34,211,238,0.3)]">
                         <svg class="w-7 h-7 text-cyan-400" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"></path>
@@ -469,9 +397,16 @@ function renderLoggedInState(user) {
                     </div>
                 </div>
 
+                ${getRankingBan(user) ? `<div class="bg-yellow-950/20 border border-yellow-500/40 rounded-lg p-3 text-[11px] text-gray-300 text-center font-orbitron">${rankingBanHtml(getRankingBan(user))}</div>` : ''}
+
                 <!-- ACTIONS BUTTON GROUP (Khoảng cách gọn gàng, vừa vặn) -->
                 <div class="space-y-2">
                     <button id="btn-edit-info" class="w-full py-2.5 px-4 text-xs font-bold text-yellow-400 border border-yellow-500/30 hover:bg-yellow-950/20 rounded-lg uppercase font-orbitron transition-all" data-i18n="account_btn_edit">${t('account_btn_edit')}</button>
+                    <button id="btn-settings-download" class="w-full py-2.5 px-4 text-xs font-bold text-cyan-400 border border-cyan-500/30 hover:bg-cyan-950/20 rounded-lg uppercase font-orbitron transition-all">${activeLang === 'vi' ? 'Tải cài đặt từ tài khoản' : 'Load account settings'}</button>
+                    <button id="btn-settings-upload" class="w-full py-2.5 px-4 text-xs font-bold text-cyan-400 border border-cyan-500/30 hover:bg-cyan-950/20 rounded-lg uppercase font-orbitron transition-all">${activeLang === 'vi' ? 'Lưu cài đặt lên tài khoản' : 'Save settings to account'}</button>
+                    <button id="btn-data-export" class="w-full py-2.5 px-4 text-xs font-bold text-green-400 border border-green-500/30 hover:bg-green-950/20 rounded-lg uppercase font-orbitron transition-all">${activeLang === 'vi' ? 'Xuất dữ liệu (.bin)' : 'Export data (.bin)'}</button>
+                    <button id="btn-data-import" class="w-full py-2.5 px-4 text-xs font-bold text-green-400 border border-green-500/30 hover:bg-green-950/20 rounded-lg uppercase font-orbitron transition-all">${activeLang === 'vi' ? 'Nhập dữ liệu (.bin)' : 'Import data (.bin)'}</button>
+                    <input type="file" id="input-data-import" accept=".bin" class="hidden" />
                     <button id="btn-change-password" class="w-full py-2.5 px-4 text-xs font-bold text-purple-400 border border-purple-500/30 hover:bg-purple-950/20 rounded-lg uppercase font-orbitron transition-all" data-i18n="account_btn_change_password">${t('account_btn_change_password')}</button>
                     <button id="btn-switch-account" class="w-full py-2.5 px-4 text-xs font-bold text-cyan-400 border border-cyan-500/30 hover:bg-cyan-950/20 rounded-lg uppercase font-orbitron transition-all" data-i18n="account_btn_switch">${t('account_btn_switch') || 'CHUYỂN ĐỔI TÀI KHOẢN'}</button>
                     <button id="btn-logout" class="w-full py-2.5 px-4 text-xs font-bold text-red-400 border border-red-500/30 hover:bg-red-950/20 rounded-lg uppercase font-orbitron transition-all" data-i18n="account_logout">${t('account_logout')}</button>
@@ -658,10 +593,36 @@ function renderLoggedInState(user) {
         }
     }
 
+    document.getElementById('btn-account-refresh').addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        button.textContent = activeLang === 'vi' ? 'Đang tải…' : 'Loading…';
+        if (await checkLoginStatus(true) === false) {
+            showCyberModal({
+                title: activeLang === 'vi' ? 'LÀM MỚI' : 'REFRESH',
+                message: activeLang === 'vi' ? 'Không kết nối được server, đang hiển thị dữ liệu đã lưu.' : 'Could not reach the server, showing saved data.',
+                type: 'alert'
+            });
+        }
+    });
+
     document.getElementById('btn-edit-info').addEventListener('click', () => {
         deactivateTabs();
         renderUpdateInfoState(user);
     });
+
+    document.getElementById('btn-settings-download').addEventListener('click', () => confirmSettingsSync(user, 'download'));
+    document.getElementById('btn-settings-upload').addEventListener('click', () => confirmSettingsSync(user, 'upload'));
+
+    const dataInput = document.getElementById('input-data-import');
+    document.getElementById('btn-data-export').addEventListener('click', () => exportPlayerData(user));
+    document.getElementById('btn-data-import').addEventListener('click', () => dataInput.click());
+    dataInput.addEventListener('change', () => {
+        importPlayerData(user, dataInput.files[0]);
+        dataInput.value = '';
+    });
+    document.getElementById('settings-prompt-apply')?.addEventListener('click', () => confirmSettingsSync(user, 'download'));
+    document.getElementById('settings-prompt-dismiss')?.addEventListener('click', () => document.getElementById('settings-sync-prompt')?.remove());
 
     document.getElementById('btn-change-password').addEventListener('click', () => {
         deactivateTabs();
@@ -741,9 +702,133 @@ function renderLoggedInState(user) {
     if (typeof applyTranslations === 'function') applyTranslations();
 }
 
+const accountSettingFields = {
+    boolean: [
+        'allow_background_music', 'is_game_muted', 'is_menu_muted', 'is_mfx_game_over_muted',
+        'is_play_sfx_muted', 'is_pregame_muted', 'is_preview_muted', 'is_round_muted',
+        'is_sfx_muted', 'is_ui_muted', 'is_master_muted', 'is_break_block_muted',
+        'preserve_pitch_enabled', 'antialiasing_enabled', 'ball_trail_enabled',
+        'bg_particles_enabled', 'dynamic_colors_enabled', 'shockwaves_enabled',
+        'show_boundaries_enabled', 'ui_animations_enabled', 'performance_mode_enabled',
+        'smooth_fix_enabled', 'prefer_discrete_gpu', 'tile_bounce_enabled',
+        'dynamic_bounce_speed_enabled', 'block_shatter_enabled', 'ball_glow_enabled',
+        'advanced_boundaries_enabled', 'show_hitbox_enabled', 'bot_assist_enabled',
+        'invert_controls_enabled', 'is_relative_pc', 'raw_input_enabled', 'relax_mode_enabled',
+        'pointer_lock_control_enabled', 'easy_mode_enabled', 'hard_mode_enabled',
+        'asian_mode_enabled', 'last_chance_enabled', 'fake_blocks_enabled',
+        'haptic_feedback_enabled', 'auto_fullscreen_enabled', 'sw_auto_update_enabled'
+    ],
+    number: [
+        'game_volume', 'menu_volume', 'mfx_game_over_volume', 'play_sfx_volume',
+        'pregame_volume', 'preview_volume', 'round_volume', 'sfx_volume', 'ui_volume',
+        'master_volume', 'break_block_volume', 'sensitivity'
+    ],
+    integer: ['blocks_ahead_limit', 'blocks_behind_limit', 'max_fps'],
+    string: [
+        'graphics_quality', 'spawn_animation_mode', 'antialiasing_mode', 'fps_display_mode',
+        'fps_sync_mode', 'selected_language', 'settings_font_size', 'scrollbar_mode',
+        'selected_background', 'selected_ball_color', 'selected_ball_pattern',
+        'selected_environment', 'selected_pulse_style', 'selected_boundary_particle_style'
+    ]
+};
+
+function accountSettingKey(field) {
+    if (field === 'is_relative_pc') return 'isRelativePC';
+    return field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+}
+
+function validAccountSetting(field, type, value) {
+    if (type === 'boolean') return typeof value === 'boolean';
+    if (type === 'string') return typeof value === 'string' && value !== '';
+    if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+    if (type === 'integer' && !Number.isInteger(value)) return false;
+    if (field.endsWith('_volume')) return value >= 0 && value <= 1;
+    if (field === 'sensitivity') return value >= 0.1 && value <= 5;
+    if (field === 'blocks_ahead_limit') return value >= 4 && value <= 10;
+    if (field === 'blocks_behind_limit') return value >= 0 && value <= 3;
+    if (field === 'max_fps') return value >= 1 && value <= 360;
+    return true;
+}
+
+function accountSettingsFromLocal() {
+    const result = {};
+    for (const [type, fields] of Object.entries(accountSettingFields)) {
+        for (const field of fields) {
+            const raw = localStorage.getItem(accountSettingKey(field));
+            if (raw === null || raw === '' || (field === 'selected_language' && raw.startsWith('MEO_'))) continue;
+            if (type === 'boolean') {
+                if (raw !== 'true' && raw !== 'false') throw new Error(`Invalid setting: ${field}`);
+                result[field] = raw === 'true';
+            } else if (type === 'number' || type === 'integer') {
+                const value = Number(raw);
+                if (!validAccountSetting(field, type, value)) throw new Error(`Invalid setting: ${field}`);
+                result[field] = value;
+            } else {
+                result[field] = raw;
+            }
+        }
+    }
+    return result;
+}
+
+function accountSettingsToLocal(settings) {
+    if (!settings || typeof settings !== 'object') throw new Error('Missing account settings');
+    const updates = [];
+    for (const [type, fields] of Object.entries(accountSettingFields)) {
+        for (const field of fields) {
+            const group = Object.values(settings).find(value => value && typeof value === 'object' && Object.hasOwn(value, field));
+            if (!group || group[field] === null || group[field] === '') continue;
+            const value = group[field];
+            if (!validAccountSetting(field, type, value)) throw new Error(`Invalid setting: ${field}`);
+            updates.push([accountSettingKey(field), String(value)]);
+        }
+    }
+    if (!updates.length) throw new Error('No supported account settings');
+    const fps = updates.find(([key]) => key === 'fpsDisplayMode');
+    if (fps) updates.push(['showFpsEnabled', String(fps[1] !== 'hidden')]);
+    return updates;
+}
+
+function confirmSettingsSync(user, direction) {
+    const vi = activeLang === 'vi';
+    const token = localStorage.getItem('auth_token');
+    const title = vi ? 'Đồng bộ cài đặt' : 'Sync settings';
+    showCyberModal({
+        title,
+        message: direction === 'download'
+            ? (vi ? 'Áp dụng cài đặt từ tài khoản sẽ ghi đè các mục tương ứng trên thiết bị và tải lại game. Tiếp tục?' : 'Apply account settings to this device and reload the game?')
+            : (vi ? 'Ghi đè các mục cài đặt đã lưu trên tài khoản bằng cài đặt từ thiết bị?' : 'Overwrite saved account settings with this device’s settings?'),
+        type: 'confirm',
+        onConfirm: async () => {
+            try {
+                if (!token || localStorage.getItem('auth_token') !== token || String(getAuthUser().id) !== String(user.id)) throw new Error('Session changed');
+                if (direction === 'upload') {
+                    const data = accountSettingsFromLocal();
+                    if (!Object.keys(data).length) throw new Error('No local settings');
+                    await window.ApiService.updateSettings(user.id, data);
+                } else {
+                    const response = await window.ApiService.getMeForSettings();
+                    const current = response.data?.data?.user || response.data?.data || response.data;
+                    if (String(current?.id) !== String(user.id) || localStorage.getItem('auth_token') !== token) throw new Error('Session changed');
+                    const updates = accountSettingsToLocal(current.setting);
+                    for (const [key, value] of updates) localStorage.setItem(key, value);
+                    window.location.reload();
+                    return;
+                }
+                showCyberModal({ title, message: vi ? 'Đã lưu cài đặt lên tài khoản.' : 'Account settings saved.', type: 'alert' });
+            } catch (error) {
+                console.error('[Account] Settings sync failed:', error.message);
+                showCyberModal({ title, message: vi ? 'Không thể đồng bộ cài đặt. Kiểm tra kết nối hoặc dữ liệu cài đặt.' : 'Could not sync settings. Check the connection or settings data.', type: 'alert' });
+            }
+        }
+    });
+}
+
 function renderUpdateInfoState(user) {
     const container = document.getElementById('account-tab-content');
     if (!container) return;
+    const vi = activeLang === 'vi';
+    const formToken = localStorage.getItem('auth_token');
 
     container.innerHTML = `
         <div class="space-y-4 p-2">
@@ -751,7 +836,7 @@ function renderUpdateInfoState(user) {
             <form id="form-update-info" class="space-y-3">
                 <div>
                     <label class="text-[10px] text-gray-400 uppercase tracking-widest font-orbitron ml-1" data-i18n="account_username">${t('account_username')}</label>
-                    <input type="text" id="update-username" value="${user.username || user.name || ''}" class="w-full bg-black/40 border border-cyan-500/30 rounded-lg py-2.5 px-4 text-xs text-white focus:outline-none focus:border-cyan-400 transition-all font-orbitron" required />
+                    <input type="text" id="update-username" value="${user.username || user.name || ''}" class="w-full bg-black/40 border border-cyan-500/30 rounded-lg py-2.5 px-4 text-xs text-white focus:outline-none focus:border-cyan-400 transition-all font-orbitron" readonly />
                 </div>
                 <div>
                     <label class="text-[10px] text-gray-400 uppercase tracking-widest font-orbitron ml-1" data-i18n="account_realname">${t('account_realname')}</label>
@@ -765,10 +850,28 @@ function renderUpdateInfoState(user) {
                     <label class="text-[10px] text-gray-400 uppercase tracking-widest font-orbitron ml-1" data-i18n="account_phone">${t('account_phone')}</label>
                     <input type="text" id="update-phone" value="${user.phone || ''}" class="w-full bg-black/40 border border-cyan-500/30 rounded-lg py-2.5 px-4 text-xs text-white focus:outline-none focus:border-cyan-400 transition-all font-orbitron" />
                 </div>
+                <div>
+                    <label for="update-identity-type" class="text-[10px] text-gray-400 uppercase tracking-widest font-orbitron ml-1">${vi ? 'Loại giấy tờ' : 'Identity type'}</label>
+                    <select id="update-identity-type" class="w-full bg-black border border-cyan-500/30 rounded-lg py-2.5 px-4 text-xs text-white font-orbitron">
+                        <option value="">${vi ? 'Không thay đổi' : 'Do not change'}</option>
+                        <option value="cccd">CCCD</option>
+                        <option value="cmnd">CMND</option>
+                        <option value="passport">${vi ? 'Hộ chiếu' : 'Passport'}</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="update-identity-number" class="text-[10px] text-gray-400 uppercase tracking-widest font-orbitron ml-1">${vi ? 'Số CCCD / CMND / Hộ chiếu' : 'Identity number'}</label>
+                    <input type="text" id="update-identity-number" maxlength="100" autocomplete="off" placeholder="${vi ? 'Để trống nếu không thay đổi' : 'Leave blank to keep unchanged'}" class="w-full bg-black/40 border border-cyan-500/30 rounded-lg py-2.5 px-4 text-xs text-white focus:outline-none focus:border-cyan-400 transition-all font-orbitron" />
+                </div>
+                <div>
+                    <label for="update-age" class="text-[10px] text-gray-400 uppercase tracking-widest font-orbitron ml-1">${vi ? 'Tuổi' : 'Age'}</label>
+                    <input type="text" id="update-age" disabled placeholder="${vi ? 'Đang phát triển, xin chờ' : 'Not supported by the backend'}" class="w-full bg-black/40 border border-gray-500/30 rounded-lg py-2.5 px-4 text-xs text-gray-400 font-orbitron" />
+                </div>
                 <div class="pt-2 border-t border-cyan-500/20">
                     <label class="text-[10px] text-red-400 uppercase tracking-widest font-orbitron ml-1" data-i18n="account_current_password">${t('account_current_password')}</label>
                     <input type="password" id="update-password" class="w-full bg-black/40 border border-red-500/30 rounded-lg py-2.5 px-4 text-xs text-white focus:outline-none focus:border-red-400 transition-all font-orbitron" required />
                 </div>
+                <p id="update-info-status" role="status" class="text-xs text-red-400"></p>
                 <div class="flex gap-2 pt-2">
                     <button type="button" id="btn-cancel-update" class="flex-1 py-2.5 text-xs font-bold text-gray-400 border border-gray-500/30 hover:bg-gray-800/20 rounded uppercase font-orbitron transition-all" data-i18n="btn_cancel">${t('btn_cancel')}</button>
                     <button type="submit" class="flex-1 py-2.5 text-xs font-bold text-cyan-400 border border-cyan-500/30 hover:bg-cyan-950/20 rounded uppercase font-orbitron transition-all" data-i18n="account_update_info">${t('account_update_info')}</button>
@@ -783,20 +886,72 @@ function renderUpdateInfoState(user) {
 
     document.getElementById('form-update-info').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const status = document.getElementById('update-info-status');
+        const password = document.getElementById('update-password');
+        const typeInput = document.getElementById('update-identity-type');
+        const type = typeInput.value;
+        const number = document.getElementById('update-identity-number');
+        const identityNumber = number.value.trim();
+        const button = e.currentTarget.querySelector('button[type="submit"]');
+        const token = localStorage.getItem('auth_token');
+        status.textContent = '';
+        if (!token || token !== formToken || String(getAuthUser()?.id) !== String(user.id)) {
+            status.textContent = vi ? 'Phiên đăng nhập đã thay đổi. Vui lòng mở lại biểu mẫu.' : 'The session changed. Please reopen the form.';
+            password.value = '';
+            return;
+        }
+        if (!!type !== !!identityNumber) {
+            status.textContent = vi ? 'Vui lòng chọn loại và nhập số giấy tờ, hoặc để trống cả hai.' : 'Choose an identity type and enter its number, or leave both blank.';
+            return;
+        }
+        if (identityNumber) {
+            const endpoint = new URL(API_BASE_URL, window.location.href);
+            const localHttp = endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
+            if (endpoint.protocol !== 'https:' && !localHttp) {
+                status.textContent = vi ? 'Cần kết nối HTTPS để gửi thông tin định danh.' : 'HTTPS is required to send identity information.';
+                password.value = '';
+                return;
+            }
+        }
+        const data = {
+            realname: document.getElementById('update-realname').value,
+            email: document.getElementById('update-email').value,
+            phone: document.getElementById('update-phone').value,
+            current_password: password.value
+        };
+        let identitySaved = false;
+        button.disabled = true;
         try {
-            const response = await window.ApiService.updateUser(user.id, {
-                username: document.getElementById('update-username').value,
-                name: document.getElementById('update-username').value,
-                realname: document.getElementById('update-realname').value,
-                email: document.getElementById('update-email').value,
-                phone: document.getElementById('update-phone').value,
-                current_password: document.getElementById('update-password').value
-            });
+            if (identityNumber) {
+                await window.ApiService.updateIdentity({
+                    identity_type: type,
+                    identity_number: identityNumber,
+                    current_password: password.value
+                });
+                identitySaved = true;
+                number.value = '';
+                typeInput.value = '';
+                if (localStorage.getItem('auth_token') !== token || String(getAuthUser()?.id) !== String(user.id)) {
+                    status.textContent = vi
+                        ? 'Đã lưu định danh, nhưng phiên đã thay đổi nên chưa cập nhật thông tin cá nhân.'
+                        : 'Identity saved, but the session changed before the profile could be updated.';
+                    return;
+                }
+            }
+            await window.ApiService.updateUser(user.id, data);
             showCyberModal({ title: t('account_update_info') || "UPDATE INFO", message: t('account_update_success'), type: 'alert' });
             checkLoginStatus();
         } catch (error) {
-            const msg = error.response?.data?.message || t('account_update_error');
-            showCyberModal({ title: t('account_update_info') || "UPDATE INFO", message: msg, type: 'alert' });
+            const detail = error.response?.data?.errors?.identity_number?.[0] ||
+                error.response?.data?.errors?.current_password?.[0] ||
+                error.response?.data?.message || t('account_update_error');
+            status.textContent = identitySaved
+                ? (vi ? `Đã lưu định danh, nhưng chưa cập nhật được thông tin cá nhân: ${detail}` : `Identity saved, but profile update failed: ${detail}`)
+                : detail;
+        } finally {
+            password.value = '';
+            if (identityNumber) number.value = '';
+            button.disabled = false;
         }
     });
 
@@ -1024,7 +1179,7 @@ function renderSwitchAccountState(currentUser) {
                     await syncServerDataToLocal(targetAcc.user.id);
                 }
 
-                checkLoginStatus();
+                checkLoginStatus(false, true);
 
                 if (typeof showCyberModal === 'function') {
                     showCyberModal({
@@ -1176,81 +1331,16 @@ function renderLoggedOutState(canGoBack = false, previousSession = null, prefill
                 }
             } catch (err) { }
 
-            // Hàm hỗ trợ đồng bộ ngầm lên Server cho 4 chế độ độc lập
+            // Legacy per-difficulty records cannot be mapped back to a raw server score.
             const syncLocalToRemote = async () => {
-                try {
-                    for (const s of localScores) {
-                        if (typeof playlist !== 'undefined' && playlist[s.songIndex]) {
-                            const song = playlist[s.songIndex];
-                            if (!song || !song.id) continue;
-
-                            const parseVal = (val) => {
-                                if (typeof val === 'number') return val;
-                                if (val) {
-                                    try {
-                                        const d = parseInt(atob(val));
-                                        return isNaN(d) ? (parseInt(val) || 0) : d;
-                                    } catch (e) { return parseInt(val) || 0; }
-                                }
-                                return 0;
-                            };
-
-                            // 1. Easy Mode
-                            const easyVal = parseVal(s.easyScore);
-                            if (easyVal > 0) {
-                                await window.ApiService.postScore({
-                                    beatmap_id: song.id,
-                                    easy_mode_score: easyVal,
-                                    is_easy_mode: 1,
-                                    mode: 'easy',
-                                    is_easy_mode_passed: s.isEasyModePassed ? 1 : 0
-                                }).catch(() => { });
-                            }
-
-                            // 2. Normal Mode
-                            const normVal = parseVal(s.score);
-                            if (normVal > 0) {
-                                await window.ApiService.postScore({
-                                    beatmap_id: song.id,
-                                    score: normVal,
-                                    mode: 'normal',
-                                    is_normal_mode_passed: s.isNormalModePassed ? 1 : 0
-                                }).catch(() => { });
-                            }
-
-                            // 3. Hard / Rage Mode
-                            const hardVal = parseVal(s.rageScore);
-                            if (hardVal > 0) {
-                                await window.ApiService.postScore({
-                                    beatmap_id: song.id,
-                                    hard_mode_score: hardVal,
-                                    is_hard_mode: 1,
-                                    is_rage_mode: 1,
-                                    mode: 'hard',
-                                    is_hard_mode_passed: s.isRageModePassed ? 1 : 0
-                                }).catch(() => { });
-                            }
-
-                            // 4. Asian Mode
-                            const asianVal = parseVal(s.asianScore);
-                            if (asianVal > 0) {
-                                await window.ApiService.postScore({
-                                    beatmap_id: song.id,
-                                    asian_mode_score: asianVal,
-                                    is_asian_mode: 1,
-                                    mode: 'asian',
-                                    is_asian_mode_passed: s.isAsianModePassed ? 1 : 0
-                                }).catch(() => { });
-                            }
-                        }
-                    }
-                } catch (e) { }
+                if (localScores.length) console.warn('[Score] Kỷ lục cũ được giữ trên thiết bị, không tự động gửi lên backend mới.');
             };
 
             if (serverScores.length > 0) {
                 const modalHtml = `
                     <div class="text-left space-y-3 mb-2 mt-2">
                         <p class="text-xs text-gray-300 leading-relaxed">${t('choose_data_source_desc')}</p>
+                        <p class="text-xs text-yellow-300">${typeof activeLang !== 'undefined' && activeLang === 'vi' ? 'Điểm cũ theo độ khó được giữ trên thiết bị và không tự động gửi lên máy chủ mới.' : 'Legacy difficulty scores stay on this device and are not automatically uploaded to the new server.'}</p>
                         <div class="flex gap-2">
                             <div class="flex-1 bg-cyan-950/30 border border-cyan-500/30 p-3 rounded-lg text-center shadow-[0_0_10px_rgba(6,182,212,0.1)]">
                                 <h4 class="text-cyan-400 font-bold text-[11px] uppercase tracking-wider" data-i18n="choose_data_from_device">${t('choose_data_from_device')}</h4>
@@ -1279,6 +1369,7 @@ function renderLoggedOutState(canGoBack = false, previousSession = null, prefill
 
                                 const mergedScores = {};
                                 serverScores.forEach(s => {
+                                    if (s.game_mode && s.game_mode !== 'hopper') return;
                                     if (typeof playlist !== 'undefined') {
                                         const rawBeatmapId = s.beatmap_id ?? s.beatmapId ?? s.song_id ?? s.songId ?? s.map_id ?? s.beatmap?.id ?? s.song?.id ?? s.beatmap?.beatmap_id;
                                         const targetBeatmapId = (rawBeatmapId !== undefined && rawBeatmapId !== null) ? String(rawBeatmapId) : null;
@@ -1301,7 +1392,7 @@ function renderLoggedOutState(canGoBack = false, previousSession = null, prefill
                                             }
 
                                             const easyVal = parseInt(s.easy_mode_score, 10) || 0;
-                                            const normVal = parseInt(s.score, 10) || 0;
+                                            const normVal = s.game_mode ? 0 : (parseInt(s.score, 10) || 0);
                                             const hardVal = parseInt(s.hard_mode_score ?? s.rage_score, 10) || 0;
                                             const asianVal = parseInt(s.asian_mode_score, 10) || 0;
 
@@ -1349,33 +1440,22 @@ function renderLoggedOutState(canGoBack = false, previousSession = null, prefill
                                     };
                                 });
                             } catch (e) { }
-                            checkLoginStatus();
+                            checkLoginStatus(false, true);
                         },
                         onCancel: async () => {
                             syncLocalToRemote();
-                            checkLoginStatus();
+                            checkLoginStatus(false, true);
                         }
                     });
-                } else checkLoginStatus();
+                } else checkLoginStatus(false, true);
             } else {
                 syncLocalToRemote();
                 showCyberModal({ title: t('account_login') || "LOGIN", message: t('account_login_success'), type: 'alert' });
-                checkLoginStatus();
+                checkLoginStatus(false, true);
             }
         } catch (error) {
-            const responseData = error.response?.data || {};
-            // Quét sâu hơn trong JSON phản hồi từ Laravel để bắt dính lỗi cấm (Ban)
-            const isBanned = findKeyDeep(responseData, 'is_banned') === true ||
-                findKeyDeep(responseData, 'is_banned') == 1 ||
-                (findKeyDeep(responseData, 'banned_until') !== null && findKeyDeep(responseData, 'banned_until') !== undefined) ||
-                responseData.message?.toLowerCase().includes('ban');
-
-            if (isBanned) {
-                handleBannedError(error);
-            } else {
-                const msg = responseData.message || t('account_login_error');
-                showCyberModal({ title: t('account_login') || "LOGIN", message: msg, type: 'alert' });
-            }
+            const msg = error.response?.data?.message || t('account_login_error');
+            showCyberModal({ title: t('account_login') || "LOGIN", message: msg, type: 'alert' });
         } finally {
             const btnSubmit = e.target.querySelector('button[type="submit"]');
             if (btnSubmit) {
@@ -1439,7 +1519,7 @@ function renderRegisterState() {
             btnSubmit.disabled = true;
 
             // 1. Đăng ký tài khoản mới
-            await window.ApiService.register({ username: username, name: username, email, password });
+            await window.ApiService.register({ username, email, password });
 
             // 2. Tự động đăng nhập ngay sau khi đăng ký thành công
             await window.ApiService.login({ username: email, password: password });
@@ -1452,92 +1532,12 @@ function renderRegisterState() {
             const userData = response.data?.data?.user || response.data?.data || response.data;
             if (userData) localStorage.setItem('auth_user', JSON.stringify(userData));
 
-            let serverScores = [];
-            try {
-                const scoreRes = await window.ApiService.getScores({ user_id: userData.id, limit: 1000 });
-                serverScores = scoreRes.data?.data || scoreRes.data || [];
-            } catch (err) { }
-
-            let localScores = [];
-            try {
-                const db = typeof getDB === 'function' ? await getDB() : (typeof initDB === 'function' ? await initDB() : null);
-                if (db) {
-                    const tx = db.transaction("highScores", "readonly");
-                    const store = tx.objectStore("highScores");
-                    localScores = await new Promise((resolve) => {
-                        const req = store.getAll();
-                        req.onsuccess = () => resolve(req.result || []);
-                        req.onerror = () => resolve([]);
-                    });
-                }
-            } catch (err) { }
-
-            const syncLocalToRemote = async () => {
-                try {
-                    for (const s of localScores) {
-                        if (typeof playlist !== 'undefined' && playlist[s.songIndex]) {
-                            const song = playlist[s.songIndex];
-                            if (!song || !song.id) continue;
-
-                            // 1. Đồng bộ Normal Mode
-                            let decodedScore = 0;
-                            if (typeof s.score === 'number') decodedScore = s.score;
-                            else if (s.score) {
-                                try {
-                                    decodedScore = parseInt(atob(s.score));
-                                    if (isNaN(decodedScore)) decodedScore = parseInt(s.score) || 0;
-                                } catch (e) { decodedScore = parseInt(s.score) || 0; }
-                            }
-                            if (decodedScore > 0) {
-                                await window.ApiService.postScore({
-                                    beatmap_id: song.id,
-                                    score: decodedScore,
-                                    is_normal_mode_passed: s.isNormalModePassed ? 1 : 0
-                                }).catch(() => { });
-                            }
-
-                            // 2. Đồng bộ Rage Mode
-                            let decodedRageScore = 0;
-                            if (typeof s.rageScore === 'number') decodedRageScore = s.rageScore;
-                            else if (s.rageScore) {
-                                try {
-                                    decodedRageScore = parseInt(atob(s.rageScore));
-                                    if (isNaN(decodedRageScore)) decodedRageScore = parseInt(s.rageScore) || 0;
-                                } catch (e) { decodedRageScore = parseInt(s.rageScore) || 0; }
-                            }
-                            if (decodedRageScore > 0) {
-                                await window.ApiService.postScore({
-                                    beatmap_id: song.id,
-                                    score: decodedRageScore,
-                                    is_hard_mode: 1,
-                                    is_hard_mode_passed: s.isRageModePassed ? 1 : 0,
-                                    hard_mode: 1,
-                                    is_rage_mode: 1,
-                                    rage_mode: 1
-                                }).catch(() => { });
-                            }
-                        }
-                    }
-                } catch (e) { }
-            };
-
-            syncLocalToRemote();
             showCyberModal({ title: t('account_register') || "REGISTER", message: t('account_register_success'), type: 'alert' });
-            checkLoginStatus();
+            checkLoginStatus(false, true);
 
         } catch (error) {
-            const responseData = error.response?.data || {};
-            const isBanned = findKeyDeep(responseData, 'is_banned') === true ||
-                findKeyDeep(responseData, 'is_banned') == 1 ||
-                (findKeyDeep(responseData, 'banned_until') !== null && findKeyDeep(responseData, 'banned_until') !== undefined) ||
-                responseData.message?.toLowerCase().includes('ban');
-
-            if (isBanned) {
-                handleBannedError(error);
-            } else {
-                const msg = responseData.message || t('account_register_error');
-                showCyberModal({ title: t('account_register') || "REGISTER", message: msg, type: 'alert' });
-            }
+            const msg = error.response?.data?.message || t('account_register_error');
+            showCyberModal({ title: t('account_register') || "REGISTER", message: msg, type: 'alert' });
         } finally {
             if (btnSubmit) {
                 btnSubmit.innerText = t('account_register');
@@ -1687,4 +1687,4 @@ function renderResetPasswordState(prefillEmail = "", prefillToken = "") {
 
     if (typeof applyTranslations === 'function') applyTranslations();
 }
-
+

@@ -3,6 +3,9 @@
 // ============================================================
 
 (function () {
+    // Tăng số này khi nội dung terms.html thay đổi để người chơi đồng ý lại
+    const TOS_VERSION = '2';
+
     function showTOSModal() {
         if (typeof window.showCyberModal === 'function') {
             // Xác định ngôn ngữ hiện tại
@@ -21,13 +24,13 @@
 
             const dict = {
                 vi: {
-                    title: "ĐIỀU KHOẢN DỊCH VỤ",
-                    message: "Chào mừng đến với Magic Hop Online! Bằng việc chơi game này, hãy tuân thủ <a href='terms.html' onclick=\"event.preventDefault(); window.openInGameViewer('terms.html', 'ĐIỀU KHOẢN DỊCH VỤ');\" class='text-cyan-400 hover:underline font-bold cursor-pointer'>điều khoản dịch vụ</a> của chúng tôi.",
+                    title: "TRƯỚC KHI CHƠI",
+                    message: "Chào mừng đến với Magic Hop Online! Bằng việc chơi game này, bạn đồng ý với <a href='terms.html' onclick=\"event.preventDefault(); window.openInGameViewer('terms.html', 'ĐIỀU KHOẢN & QUYỀN RIÊNG TƯ');\" class='text-cyan-400 hover:underline font-bold cursor-pointer'>Điều khoản dịch vụ và Chính sách quyền riêng tư</a> của chúng tôi.",
                     confirm: "ĐỒNG Ý VÀ CHƠI"
                 },
                 en: {
-                    title: "TERMS OF SERVICE",
-                    message: "Welcome to Magic Hop Online! By playing this game, please comply with our <a href='terms.html' onclick=\"event.preventDefault(); window.openInGameViewer('terms.html', 'TERMS OF SERVICE');\" class='text-cyan-400 hover:underline font-bold cursor-pointer'>terms of service</a>.",
+                    title: "BEFORE YOU PLAY",
+                    message: "Welcome to Magic Hop Online! By playing this game, you agree to our <a href='terms.html' onclick=\"event.preventDefault(); window.openInGameViewer('terms.html', 'TERMS & PRIVACY');\" class='text-cyan-400 hover:underline font-bold cursor-pointer'>Terms of Service and Privacy Policy</a>.",
                     confirm: "AGREE AND PLAY"
                 }
             };
@@ -40,7 +43,7 @@
                 type: 'alert',
                 confirmText: t.confirm,
                 onConfirm: () => {
-                    localStorage.setItem('tos_accepted', 'true');
+                    localStorage.setItem('tos_accepted', TOS_VERSION);
                 }
             });
         } else {
@@ -52,7 +55,7 @@
     // Đợi trang tải xong rồi hiển thị
     document.addEventListener('DOMContentLoaded', () => {
         // Kiểm tra xem đã đồng ý điều khoản chưa
-        const tosAccepted = localStorage.getItem('tos_accepted') === 'true';
+        const tosAccepted = localStorage.getItem('tos_accepted') === TOS_VERSION;
         if (!tosAccepted) {
             // Trì hoãn hiển thị 600ms để đảm bảo UI/intro ổn định
             setTimeout(showTOSModal, 600);

@@ -196,6 +196,7 @@ const adminDict = {
         admin_tab_users: "Người dùng",
         admin_tab_beatmaps: "Beatmaps",
         admin_tab_scores: "Điểm số",
+        admin_tab_score_factors: "Hệ số",
         admin_tab_chat: "Phòng chat",
         admin_tab_console: "Bảng lệnh",
         admin_login_title: "ĐĂNG NHẬP QUẢN TRỊ",
@@ -247,7 +248,7 @@ const adminDict = {
         admin_username: "Tên đăng nhập",
         admin_realname: "Tên hiển thị",
         admin_phone: "Số điện thoại",
-        admin_status_banned: "Đã khóa",
+        admin_status_banned: "Cấm xếp hạng",
         admin_password_leave_blank: "Mật khẩu (Bỏ trống nếu không đổi)",
         admin_bm_add_title: "Thêm Beatmap",
         admin_bm_edit_title: "Chỉnh sửa Beatmap",
@@ -820,6 +821,9 @@ tabBtns.forEach(btn => {
         if (targetId === 'tab-scores' && typeof renderAdminScoreBeatmaps === 'function') {
             renderAdminScoreBeatmaps();
         }
+        if (targetId === 'tab-score-factors') {
+            loadScoreFactors();
+        }
 
         // Tự động dọn dẹp hoặc khởi tạo luồng Polling Chat khi chuyển Tab
         if (targetId !== 'tab-chat') {
@@ -832,6 +836,90 @@ tabBtns.forEach(btn => {
             loadAdminChatPaneRooms();
         }
     });
+});
+
+async function loadScoreFactors() {
+    const list = document.getElementById('score-factors-list');
+    const status = document.getElementById('score-factors-status');
+    if (!list || !status) return;
+    status.textContent = 'Đang tải hệ số điểm...';
+    try {
+        const response = await ApiService.getScoreFactors();
+        const factors = response.data?.data;
+        if (!Array.isArray(factors)) throw new Error('Dữ liệu hệ số điểm không hợp lệ.');
+        const titles = { game_mode: 'Chế độ chơi', difficulty: 'Độ khó', relax: 'Relax', modifier: 'Hỗ trợ & tùy chỉnh' };
+        const groups = new Map();
+        for (const factor of factors) {
+            if (!groups.has(factor.category)) groups.set(factor.category, []);
+            groups.get(factor.category).push(factor);
+        }
+        list.innerHTML = Array.from(groups, ([category, items]) => `
+            <section class="sf-card" data-category="${ctxEsc(category)}">
+                <h3 class="sf-card-title"><span>${ctxEsc(titles[category] || category)}</span><span>${items.length}</span></h3>
+                ${items.map(factor => `
+                <form class="score-factor-form" data-id="${ctxEsc(factor.id)}">
+                    <div class="sf-info">
+                        <div class="sf-name">${ctxEsc(factor.display_name || factor.key)}</div>
+                        <div class="sf-meta">
+                            <span class="sf-badge${factor.save_to_leaderboard ? ' ranked' : ''}">${factor.save_to_leaderboard ? 'Xếp hạng' : 'Không xếp hạng'}</span>
+                            <span>${ctxEsc(factor.key)}</span>
+                        </div>
+                    </div>
+                    <label class="sf-value">×
+                        <input aria-label="Hệ số ${ctxEsc(factor.key)}" type="number" min="0" max="99.99" step="0.01" required value="${ctxEsc(factor.multiplier)}">
+                    </label>
+                    <button type="submit" class="sf-btn">Lưu</button>
+                    <button type="button" class="score-factor-history-button sf-btn sf-btn-ghost">Lịch sử</button>
+                </form>`).join('')}
+            </section>`).join('');
+        status.textContent = factors.length ? '' : 'Chưa có hệ số điểm.';
+        return true;
+    } catch (error) {
+        status.textContent = error.response?.data?.message || error.message || 'Không thể tải hệ số điểm.';
+        return false;
+    }
+}
+
+async function loadScoreFactorHistory(id, page = 1) {
+    const history = document.getElementById('score-factor-history');
+    history.textContent = 'Đang tải lịch sử...';
+    try {
+        const response = await ApiService.getScoreFactorHistory(id, { page });
+        const changes = response.data?.data;
+        if (!Array.isArray(changes)) throw new Error('Dữ liệu lịch sử không hợp lệ.');
+        const meta = response.data.meta || {};
+        history.innerHTML = `<p class="font-bold text-cyan-400">Lịch sử hệ số #${ctxEsc(id)}</p>` +
+            (changes.length ? changes.map(change => `<p>${ctxEsc(change.changed_at)} · ${ctxEsc(change.admin_id)}: ${ctxEsc(change.old_multiplier)} → ${ctxEsc(change.new_multiplier)}</p>`).join('') : '<p>Chưa có thay đổi.</p>') +
+            `<div class="flex gap-4 mt-2 items-center"><button type="button" class="sf-btn" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>Trước</button><span>Trang ${page}</span><button type="button" class="sf-btn" data-page="${page + 1}" ${page >= (meta.last_page || page) ? 'disabled' : ''}>Tiếp</button></div>`;
+        history.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+        history.querySelectorAll('button[data-page]').forEach(button => {
+            button.addEventListener('click', () => loadScoreFactorHistory(id, Number(button.dataset.page)));
+        });
+    } catch (error) {
+        history.textContent = error.response?.data?.message || error.message || 'Không thể tải lịch sử.';
+    }
+}
+
+document.getElementById('score-factors-refresh')?.addEventListener('click', loadScoreFactors);
+document.getElementById('score-factors-list')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target.closest('.score-factor-form');
+    if (!form) return;
+    const button = form.querySelector('button[type="submit"]');
+    const status = document.getElementById('score-factors-status');
+    button.disabled = true;
+    try {
+        await ApiService.updateScoreFactor(form.dataset.id, form.querySelector('input').value);
+        if (await loadScoreFactors()) status.textContent = 'Đã lưu hệ số điểm.';
+    } catch (error) {
+        status.textContent = error.response?.data?.message || error.message || 'Không thể lưu hệ số điểm.';
+    } finally {
+        button.disabled = false;
+    }
+});
+document.getElementById('score-factors-list')?.addEventListener('click', event => {
+    const button = event.target.closest('.score-factor-history-button');
+    if (button) loadScoreFactorHistory(button.closest('.score-factor-form').dataset.id);
 });
 
 const cardStatScores = document.getElementById('card-stat-scores');
@@ -1295,6 +1383,28 @@ const deleteUserModal = document.getElementById('admin-user-delete-modal');
 const addUserForm = document.getElementById('admin-user-add-form');
 const editUserForm = document.getElementById('admin-user-edit-form');
 
+function userAdminFields(prefix) {
+    const data = { is_locked: document.getElementById(`${prefix}-user-locked`).checked };
+    const attempts = document.getElementById(`${prefix}-user-attempts`).value;
+    if (attempts !== '') data.login_attempts = Number(attempts);
+    for (const [field, suffix] of [['locked_until', 'locked-until'], ['banned_until', 'banned-until']]) {
+        const input = document.getElementById(`${prefix}-user-${suffix}`);
+        if (input.dataset.originalInput !== undefined && input.value === input.dataset.originalInput) continue;
+        if (input.value) data[field] = new Date(input.value).toISOString();
+        else if (input.dataset.original) data[field] = null;
+    }
+    const reason = document.getElementById(`${prefix}-user-banned-reason`).value.trim();
+    if (reason) data.banned_reason = reason;
+    return data;
+}
+
+function localDateTime(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 document.getElementById('btn-add-user')?.addEventListener('click', () => {
     addUserForm?.reset();
     const activeChkbx = document.getElementById('add-user-actived');
@@ -1318,7 +1428,8 @@ addUserForm?.addEventListener('submit', async (e) => {
         password: document.getElementById('add-user-password')?.value,
         is_admin: document.getElementById('add-user-admin')?.checked ? 1 : 0,
         is_banned: document.getElementById('add-user-banned')?.checked ? 1 : 0,
-        is_actived: document.getElementById('add-user-actived')?.checked ? 1 : 0
+        is_actived: document.getElementById('add-user-actived')?.checked ? 1 : 0,
+        ...userAdminFields('add')
     };
     const errEl = document.getElementById('add-user-error');
     if (errEl) errEl.classList.add('hidden');
@@ -1368,6 +1479,15 @@ function openEditUserModal(id) {
     if (editAdminEl) editAdminEl.checked = (user.is_admin == 1 || user.is_admin === true || user.is_admin === "1");
     if (editActivedEl) editActivedEl.checked = user.is_actived === undefined ? true : (user.is_actived == 1 || user.is_actived === true || user.is_actived === "1");
     if (editBannedEl) editBannedEl.checked = (user.is_banned == 1 || user.is_banned === true || user.is_banned === "1");
+    document.getElementById('edit-user-locked').checked = !!user.is_locked;
+    document.getElementById('edit-user-attempts').value = user.login_attempts ?? '';
+    document.getElementById('edit-user-banned-reason').value = user.banned_reason || '';
+    for (const [field, suffix] of [['locked_until', 'locked-until'], ['banned_until', 'banned-until']]) {
+        const input = document.getElementById(`edit-user-${suffix}`);
+        input.value = localDateTime(user[field]);
+        input.dataset.original = user[field] || '';
+        input.dataset.originalInput = input.value;
+    }
 
     document.getElementById('edit-user-error')?.classList.add('hidden');
     openModal(editUserModal);
@@ -1382,13 +1502,13 @@ editUserForm?.addEventListener('submit', async (e) => {
     const btnSubmit = e.target.querySelector('button[type="submit"]');
     const id = document.getElementById('edit-user-id')?.value;
     const data = {
-        username: document.getElementById('edit-user-username')?.value,
         realname: document.getElementById('edit-user-realname')?.value,
         email: document.getElementById('edit-user-email')?.value,
         phone: document.getElementById('edit-user-phone')?.value,
         is_admin: document.getElementById('edit-user-admin')?.checked ? 1 : 0,
         is_banned: document.getElementById('edit-user-banned')?.checked ? 1 : 0,
-        is_actived: document.getElementById('edit-user-actived')?.checked ? 1 : 0
+        is_actived: document.getElementById('edit-user-actived')?.checked ? 1 : 0,
+        ...userAdminFields('edit')
     };
 
     const pwd = document.getElementById('edit-user-password')?.value;
@@ -1751,6 +1871,42 @@ function initSearchableFilterDropdown(cfg) {
     };
 }
 
+// Gợi ý cho input[data-suggest]; không dùng datalist gốc vì popup của nó không ổn định
+(function initInputSuggestions() {
+    const box = document.createElement('div');
+    box.className = 'absolute z-50 top-full left-0 right-0 mt-1 max-h-48 overflow-y-auto custom-scrollbar py-1 bg-gray-950 border border-cyan-500/40 rounded-lg shadow-xl shadow-black/60';
+
+    const show = (input, query) => {
+        const options = Array.from(document.getElementById(input.dataset.suggest)?.options || [])
+            .map(o => o.value)
+            .filter(v => v.toLowerCase().includes(query.trim().toLowerCase()));
+        if (!options.length) return box.remove();
+        box.replaceChildren(...options.map(value => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.tabIndex = -1;
+            item.className = 'block w-full text-left px-3 py-1.5 text-sm text-gray-300 hover:bg-cyan-900/50 hover:text-white';
+            item.textContent = value;
+            item.addEventListener('mousedown', e => {
+                e.preventDefault();
+                input.value = value;
+                box.remove();
+            });
+            return item;
+        }));
+        input.parentElement.classList.add('relative');
+        input.parentElement.appendChild(box);
+    };
+
+    // Mở ra thì hiện tất cả, chỉ lọc khi người dùng gõ
+    const onOpen = e => { if (e.target.dataset?.suggest) show(e.target, ''); };
+    document.addEventListener('focusin', onOpen);
+    document.addEventListener('click', onOpen);
+    document.addEventListener('input', e => { if (e.target.dataset?.suggest) show(e.target, e.target.value); });
+    document.addEventListener('focusout', e => { if (e.target.dataset?.suggest) box.remove(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') box.remove(); });
+})();
+
 let _adminFilterArtistInited = false;
 let _adminFilterGenreInited = false;
 
@@ -1778,6 +1934,8 @@ function populateAdminFilterDropdowns() {
         genres = Array.from(genreSet).sort();
         copyrights = Array.from(copyrightSet).sort();
     }
+
+    document.getElementById('bm-genre-list')?.replaceChildren(...genres.map(g => new Option(g, g)));
 
     // Cập nhật các options cho dropdown bản quyền từ DB nếu có
     const copyrightSelect = document.getElementById('admin-filter-copyright');
@@ -2015,7 +2173,7 @@ async function fetchScoresFromAPI(loadMore = false) {
     }
 
     try {
-        const params = { beatmap_id: currentScoreBeatmapId };
+        const params = { beatmap_id: currentScoreBeatmapId, game_mode: window.adminScoreSelectedMode || 'hopper' };
         if (loadMore && adminScoreNextCursor) {
             params.cursor = adminScoreNextCursor;
         }
@@ -2096,19 +2254,7 @@ function renderAdminScoresTable() {
         return;
     }
 
-    const mode = window.adminScoreSelectedMode || 'default';
-
-    // Sắp xếp điểm số theo tab đang chọn
-    let sortedScores = [...adminScoreList];
-    if (mode === 'easy') {
-        sortedScores.sort((a, b) => (b.easy_mode_score ?? 0) - (a.easy_mode_score ?? 0));
-    } else if (mode === 'rage') {
-        sortedScores.sort((a, b) => (b.hard_mode_score ?? 0) - (a.hard_mode_score ?? 0));
-    } else if (mode === 'asian') {
-        sortedScores.sort((a, b) => (b.asian_mode_score ?? 0) - (a.asian_mode_score ?? 0));
-    } else {
-        sortedScores.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-    }
+    const sortedScores = [...adminScoreList].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
     const endIndex = Math.min(adminScoreRenderStartIndex + ADMIN_SCORE_MAX_VISIBLE, sortedScores.length);
     const visibleScores = sortedScores.slice(adminScoreRenderStartIndex, endIndex);
@@ -2116,16 +2262,7 @@ function renderAdminScoresTable() {
     visibleScores.forEach((s, index) => {
         const absoluteIndex = adminScoreRenderStartIndex + index;
 
-        let scoreDisplay;
-        if (mode === 'easy') {
-            scoreDisplay = `<span class="text-green-400 font-bold" title="Easy Score">${formatScoreDisplay(s.easy_mode_score ?? 0)}</span>`;
-        } else if (mode === 'rage') {
-            scoreDisplay = `<span class="text-orange-400 font-bold" title="Rage Score">${formatScoreDisplay(s.hard_mode_score ?? 0)}</span>`;
-        } else if (mode === 'asian') {
-            scoreDisplay = `<span class="text-red-400 font-bold" title="Asian Score">${formatScoreDisplay(s.asian_mode_score ?? 0)}</span>`;
-        } else {
-            scoreDisplay = `<span class="text-pink-400 font-bold" title="Normal Score">${formatScoreDisplay(s.score ?? 0)}</span>`;
-        }
+        const scoreDisplay = `<span class="text-pink-400 font-bold">${formatScoreDisplay(s.score ?? 0)}</span>`;
 
         tbody.innerHTML += `<tr class="hover:bg-cyan-950/20 transition-colors"><td class="py-3 px-2 text-cyan-400 font-bold w-12">#${absoluteIndex + 1}</td><td class="py-3 px-2 font-bold text-white">${s.user?.realname || s.user?.username || 'Unknown'}</td><td class="py-3 px-2 text-right font-orbitron font-bold">${scoreDisplay}</td><td class="py-3 px-2 text-right text-xs text-gray-500">${new Date(s.created_at).toLocaleDateString()}</td><td class="py-3 px-2 text-right"><button class="text-red-400 hover:text-red-300 btn-delete-score" data-id="${s.id}" title="Delete"><svg class="w-4 h-4 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button></td></tr>`;
     });
@@ -2465,6 +2602,21 @@ function renderAdminBeatmapsTable() {
 
 document.getElementById('btn-load-prev-beatmaps')?.addEventListener('click', loadPreviousBeatmapsFromMemory);
 
+function beatmapExportData(beatmap) {
+    const fields = [
+        'artist', 'beats', 'bpm', 'speed', 'genre', 'copyright_status',
+        'no_fake_block', 'warning_alert', 'day_show', 'day_hide', 'is_available',
+        'is_beatmap_can_use_with_piano', 'beats_for_piano',
+        'is_beatmap_can_use_with_shooter', 'beats_for_shooter'
+    ];
+    const url = beatmap.url || beatmap.file_url;
+    const data = { name: beatmap.name || beatmap.title, url, song: url };
+    for (const field of fields) {
+        if (beatmap[field] !== undefined && beatmap[field] !== null) data[field] = beatmap[field];
+    }
+    return data;
+}
+
 function exportBeatmapAsJson(beatmapId) {
     const beatmap = globalBeatmapsList.find(m => m.id == beatmapId);
     if (!beatmap) {
@@ -2472,17 +2624,7 @@ function exportBeatmapAsJson(beatmapId) {
         return;
     }
 
-    const exportData = {
-        name: beatmap.title || beatmap.name,
-        artist: beatmap.artist,
-        song: beatmap.url || beatmap.file_url,
-        beats: beatmap.beats,
-        bpm: beatmap.bpm,
-        speed: beatmap.speed,
-        genre: beatmap.genre,
-    };
-
-    Object.keys(exportData).forEach(key => (exportData[key] === undefined || exportData[key] === null) && delete exportData[key]);
+    const exportData = beatmapExportData(beatmap);
 
     const jsonString = JSON.stringify(exportData, null, 2);
     const blob = new Blob([jsonString], { type: "application/json" });
@@ -2531,17 +2673,7 @@ async function exportAllBeatmapsAsJson() {
         const usedNames = {};
 
         globalBeatmapsList.forEach(beatmap => {
-            const exportData = {
-                name: beatmap.title || beatmap.name,
-                artist: beatmap.artist,
-                song: beatmap.url || beatmap.file_url,
-                beats: beatmap.beats,
-                bpm: beatmap.bpm,
-                speed: beatmap.speed,
-                genre: beatmap.genre,
-            };
-
-            Object.keys(exportData).forEach(key => (exportData[key] === undefined || exportData[key] === null) && delete exportData[key]);
+            const exportData = beatmapExportData(beatmap);
 
             const jsonString = JSON.stringify(exportData, null, 2);
             let fileName = (beatmap.title || beatmap.name || 'beatmap').replace(/[^a-z0-9_ \-]/gi, '_');
@@ -2602,6 +2734,15 @@ function parseBeatmapJsonTextSafe(jsonStr) {
         return window.BeatmapFormat.parseBeatmapJsonText(jsonStr);
     }
     return JSON.parse(jsonStr);
+}
+
+function getBeatmapImportError(error) {
+    const errors = error.response?.data?.errors;
+    if (errors && typeof errors === 'object') {
+        const messages = Object.values(errors).flat().filter(message => typeof message === 'string');
+        if (messages.length) return messages.join(' ');
+    }
+    return error.response?.data?.message || error.message || 'Import thất bại. Kiểm tra lại JSON.';
 }
 
 function getValidBeatsArray(beatsStr) {
@@ -2731,7 +2872,7 @@ async function processImportQueue() {
             logToConsole(`Beatmap ${file.name} imported successfully.`, 'success');
             successCount++;
         } catch (err) {
-            logToConsole(`Import ${file.name} failed: ${err.response?.data?.message || err.message}`, 'error');
+            logToConsole(`Import ${file.name} failed: ${getBeatmapImportError(err)}`, 'error');
             failCount++;
         }
         importQueue.shift();
@@ -2796,7 +2937,7 @@ document.getElementById('admin-beatmap-import-form')?.addEventListener('submit',
         isImporting = false;
     } catch (err) {
         isImporting = false;
-        const errorMsg = err.response?.data?.message || err.message || 'Import thất bại. Kiểm tra lại JSON.';
+        const errorMsg = getBeatmapImportError(err);
         if (errEl) {
             errEl.innerText = errorMsg;
             errEl.classList.remove('hidden');
@@ -2804,6 +2945,24 @@ document.getElementById('admin-beatmap-import-form')?.addEventListener('submit',
         setSubmitButtonState(btnSubmit, 'error', { text: 'NẠP THẤT BẠI!' });
     }
 });
+
+function beatmapModeFields(prefix) {
+    const data = {};
+    for (const mode of ['piano', 'shooter']) {
+        data[`is_beatmap_can_use_with_${mode}`] = document.getElementById(`${prefix}-bm-${mode}-reuse`).checked;
+        const input = document.getElementById(`${prefix}-bm-${mode}-beats`).value.trim();
+        if (!input) continue;
+        let beats;
+        try {
+            beats = JSON.parse(input);
+        } catch (error) {
+            throw new Error(`Beat ${mode} phải là JSON hợp lệ.`);
+        }
+        if (beats !== null && !Array.isArray(beats)) throw new Error(`Beat ${mode} phải là một mảng hoặc null.`);
+        data[`beats_for_${mode}`] = beats;
+    }
+    return data;
+}
 
 document.getElementById('admin-beatmap-add-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2832,7 +2991,8 @@ document.getElementById('admin-beatmap-add-form')?.addEventListener('submit', as
             is_available: document.getElementById('add-bm-available')?.checked ? 1 : 0,
             no_fake_block: document.getElementById('add-bm-nofake')?.checked ? 1 : 0,
             day_show: document.getElementById('add-bm-day-show')?.value || null,
-            day_hide: document.getElementById('add-bm-day-hide')?.value || null
+            day_hide: document.getElementById('add-bm-day-hide')?.value || null,
+            ...beatmapModeFields('add')
         };
 
         setSubmitButtonState(btnSubmit, 'loading', { text: 'ĐANG TẠO...' });
@@ -2890,6 +3050,11 @@ function openEditBeatmapModal(id) {
     if (editBmAvailableEl) editBmAvailableEl.checked = bm.is_available !== false;
     if (editBmNofakeEl) editBmNofakeEl.checked = !!bm.no_fake_block;
     if (editBmBeatsEl) editBmBeatsEl.value = JSON.stringify(bm.beats || []);
+    for (const mode of ['piano', 'shooter']) {
+        document.getElementById(`edit-bm-${mode}-reuse`).checked = !!bm[`is_beatmap_can_use_with_${mode}`];
+        const modeBeats = bm[`beats_for_${mode}`];
+        document.getElementById(`edit-bm-${mode}-beats`).value = modeBeats == null ? '' : JSON.stringify(modeBeats);
+    }
     const editBmDayShowEl = document.getElementById('edit-bm-day-show');
     const editBmDayHideEl = document.getElementById('edit-bm-day-hide');
     if (editBmDayShowEl) editBmDayShowEl.value = bm.day_show || bm.date_show || '';
@@ -2923,7 +3088,8 @@ document.getElementById('admin-beatmap-edit-form')?.addEventListener('submit', a
             is_available: document.getElementById('edit-bm-available').checked ? 1 : 0,
             no_fake_block: document.getElementById('edit-bm-nofake')?.checked ? 1 : 0,
             day_show: document.getElementById('edit-bm-day-show')?.value || null,
-            day_hide: document.getElementById('edit-bm-day-hide')?.value || null
+            day_hide: document.getElementById('edit-bm-day-hide')?.value || null,
+            ...beatmapModeFields('edit')
         };
         setSubmitButtonState(btnSubmit, 'loading', { text: 'ĐANG LƯU...' });
         await ApiService.updateBeatmap(id, data);
@@ -2983,7 +3149,10 @@ const deleteScoreModal = document.getElementById('admin-score-delete-modal');
 
 function openDeleteScoreModal(id) {
     const deleteIdEl = document.getElementById('delete-score-id');
-    if (deleteIdEl) deleteIdEl.value = id;
+    if (deleteIdEl) {
+        deleteIdEl.value = id;
+        deleteIdEl.dataset.gameMode = window.adminScoreSelectedMode || 'hopper';
+    }
     document.getElementById('delete-score-error')?.classList.add('hidden');
     openModal(deleteScoreModal);
 }
@@ -2999,7 +3168,7 @@ document.getElementById('btn-confirm-delete-score')?.addEventListener('click', a
     setSubmitButtonState(btnSubmit, 'loading', { text: 'ĐANG XÓA...' });
 
     try {
-        await ApiService.deleteScore(id);
+        await ApiService.deleteScore(id, document.getElementById('delete-score-id').dataset.gameMode);
         logToConsole(`Score ${id} deleted.`, 'success');
         setSubmitButtonState(btnSubmit, 'success', { text: 'ĐÃ XÓA!' });
         setTimeout(() => {
@@ -3592,32 +3761,25 @@ function initAdminFilters() {
 }
 
 function initAdminScoreTabs() {
-    const btnEasy = document.getElementById('btn-admin-score-tab-easy');
-    const btnDefault = document.getElementById('btn-admin-score-tab-default');
-    const btnRage = document.getElementById('btn-admin-score-tab-rage');
-    const btnAsian = document.getElementById('btn-admin-score-tab-asian');
-
-    const modeBtns = [
-        { id: 'easy', el: btnEasy },
-        { id: 'default', el: btnDefault },
-        { id: 'rage', el: btnRage },
-        { id: 'asian', el: btnAsian },
-    ];
+    const modeBtns = Array.from(document.querySelectorAll('#admin-score-mode-tabs [data-mode]'));
+    window.adminScoreSelectedMode = 'hopper';
 
     const activeClass = "px-2 py-0.5 text-[10px] font-bold font-orbitron uppercase rounded bg-cyan-500 text-black transition-all";
     const inactiveClass = "px-2 py-0.5 text-[10px] font-bold font-orbitron uppercase rounded text-cyan-400 hover:text-white transition-all";
 
-    modeBtns.forEach(item => {
-        if (item.el) {
-            item.el.addEventListener('click', () => {
-                if (window.adminScoreSelectedMode === item.id) return;
-                window.adminScoreSelectedMode = item.id;
-                modeBtns.forEach(b => {
-                    if (b.el) b.el.className = b.id === item.id ? activeClass : inactiveClass;
-                });
-                renderAdminScoresTable();
-            });
-        }
+    modeBtns.forEach(button => {
+        button.addEventListener('click', () => {
+            if (isAdminScoreLoading || window.adminScoreSelectedMode === button.dataset.mode) return;
+            window.adminScoreSelectedMode = button.dataset.mode;
+            modeBtns.forEach(b => { b.className = b === button ? activeClass : inactiveClass; });
+            if (currentScoreBeatmapId) {
+                adminScoreNextCursor = null;
+                adminScoreHasMore = true;
+                adminScoreRenderStartIndex = 0;
+                adminScoreList = [];
+                fetchScoresFromAPI();
+            }
+        });
     });
 }
 

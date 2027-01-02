@@ -300,8 +300,8 @@ async function getOfflineFallbackResponse(url, config, cacheKey, isDbError = fal
     }
 
     // 3. Hỗ trợ lazy load beatmap chi tiết: /beatmaps/{id}
-    if (typeof url === 'string' && url.includes('/beatmaps/')) {
-        const bmMatch = url.match(/\/beatmaps\/(\d+)/);
+    if (typeof url === 'string') {
+        const bmMatch = url.match(/^\/beatmaps\/(\d+)\/?$/);
         if (bmMatch) {
             const songId = bmMatch[1];
             let beatmapDetails = null;
@@ -398,6 +398,9 @@ apiClient.get = async function (url, config = {}) {
             lastDbHealthCheckTimestamp = Date.now();
         }
 
+        if (error.response && error.response.status < 500 && error.code !== 'ECONNABORTED') {
+            throw error;
+        }
         console.warn('[ApiCache] Request tới Backend thất bại, tự động fallback dùng cache cũ:', cacheKey, error.message || error);
         return getOfflineFallbackResponse(url, config, cacheKey, isDbError, error);
     }
@@ -498,7 +501,7 @@ apiClient.interceptors.response.use(
             }
         }
 
-        if (error.response && error.response.status === 401) {
+        if (error.response && error.response.status === 401 && !['/login', '/register', '/forgot-password', '/reset-password'].includes(config?.url)) {
             console.warn("[API] Token hết hạn hoặc truy cập bị từ chối. Tiến hành đăng xuất ngầm.");
             localStorage.removeItem('auth_token');
             localStorage.removeItem('auth_token_exp');
@@ -512,6 +515,28 @@ apiClient.interceptors.response.use(
         return Promise.reject(error);
     }
 );
+
+function prepareBeatmapImport(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('Dữ liệu beatmap phải là một đối tượng JSON.');
+    }
+    const source = { ...data, name: data.name || data.title, url: data.url || data.file_url || data.song };
+    const fields = [
+        'name', 'artist', 'speed', 'genre', 'bpm', 'copyright_status',
+        'no_fake_block', 'url', 'warning_alert', 'day_show', 'day_hide',
+        'is_available', 'beats', 'is_beatmap_can_use_with_piano', 'beats_for_piano',
+        'is_beatmap_can_use_with_shooter', 'beats_for_shooter'
+    ];
+    const result = {};
+    for (const field of fields) {
+        const value = source[field];
+        if (field === 'name' || field === 'url' || field === 'beats' ||
+            (value !== undefined && value !== null && value !== '' && (!Array.isArray(value) || value.length > 0))) {
+            if (value !== undefined) result[field] = value;
+        }
+    }
+    return result;
+}
 
 const ApiService = {
     // 0. Kiểm tra trạng thái máy chủ & Database (Health check)
@@ -543,7 +568,9 @@ const ApiService = {
     forgotPassword: (data) => apiClient.post('/forgot-password', data),
     resetPassword: (data) => apiClient.post('/reset-password', data),
     changePassword: (data) => apiClient.post('/change-password', data),
+    updateIdentity: (data) => apiClient.put('/me/identity', data, { skipRetry: true }),
     getMe: (options = {}) => apiClient.get('/me', options),
+    getMeForSettings: () => originalGet('/me', { skipRetry: true }),
     // Lấy danh sách / chi tiết user — mọi người dùng đã đăng nhập đều gọi được
     getUsers: (params = {}, options = {}) => apiClient.get('/users', { params, ...options }),
     getUser: (id, options = {}) => apiClient.get(`/users/${id}`, options),
@@ -555,13 +582,13 @@ const ApiService = {
     updateMe: (data) => apiClient.put(`/users/${JSON.parse(localStorage.getItem('auth_user') || '{}').id}`, data),
 
     // 2. Quản lý Cấu hình Cài đặt Game (Âm thanh, Đồ họa)
-    updateSettings: (userId, data) => apiClient.put(`/user-settings/${userId}`, data),
+    updateSettings: (userId, data) => apiClient.put(`/user-settings/${userId}`, data, { skipRetry: true }),
 
     // 3. Quản lý Màn chơi / Bản đồ nốt nhạc (Beatmaps CRUD)
     getPublicBeatmaps: (params = {}, options = {}) => apiClient.get('/beatmaps', { params, ...options }),
     getBeatmaps: (params = {}, options = {}) => apiClient.get('/beatmaps', { params: { mode: 'admin', ...params }, ...options }),
     getBeatmapDetails: (id, options = {}) => apiClient.get(`/beatmaps/${id}`, options),
-    importBeatmapJson: (data) => apiClient.post('/admin/beatmaps/import-json', data),
+    importBeatmapJson: (data) => apiClient.post('/admin/beatmaps/import-json', prepareBeatmapImport(data)),
     createBeatmap: (data) => apiClient.post('/admin/beatmaps', data),
     updateBeatmap: (id, data) => apiClient.put(`/admin/beatmaps/${id}`, data),
     deleteBeatmap: (id) => apiClient.delete(`/admin/beatmaps/${id}`),
@@ -570,7 +597,7 @@ const ApiService = {
     getScores: (params = {}, options = {}) => apiClient.get('/scores', { params, ...options }),
     postScore: (data) => apiClient.post('/scores', data),
     getLeaderboard: (beatmapId, params = {}, options = {}) => apiClient.get(`/beatmaps/${beatmapId}/leaderboard`, { params, ...options }),
-    deleteScore: (id) => apiClient.delete(`/scores/${id}`),
+    deleteScore: (id, gameMode = 'hopper') => apiClient.delete(`/scores/${id}`, { params: { game_mode: gameMode } }),
 
     // 4b. Kiểm tra nhanh xem có dữ liệu Beatmap mới không (dùng cho smart polling)
     checkPublicBeatmapsUpdated: (options = {}) => apiClient.get('/beatmaps', { params: { limit: 1, sort: 'updated_at_desc' }, ...options }),
@@ -610,6 +637,9 @@ const ApiService = {
     // 6. Chức năng Hệ thống / Quản trị (Admin)
     getAdminChatRooms: (params = {}, options = {}) => apiClient.get('/admin/chat/rooms', { params, ...options }),
     updateChatRoomStatus: (roomId, data) => apiClient.put(`/admin/chat/rooms/${roomId}/status`, data),
+    getScoreFactors: () => originalGet('/admin/score-factors'),
+    updateScoreFactor: (id, multiplier) => apiClient.put(`/admin/score-factors/${id}`, { multiplier }),
+    getScoreFactorHistory: (id, params = {}) => originalGet(`/admin/score-factors/${id}/history`, { params }),
     executeCommand: (data) => apiClient.post('/admin/command', data)
 };
 

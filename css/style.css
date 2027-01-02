@@ -1132,7 +1132,10 @@ body.disable-animations #music-progress-bar {
     box-shadow: 0 0 10px rgba(0, 255, 255, 0.25) !important;
 }
 .difficulty-item.mode-active-normal,
-#normal-mode-container:has(#toggle-normal-mode:checked) {
+#normal-mode-container:has(#toggle-normal-mode:checked),
+#beat-hopper-container:has(#toggle-beat-hopper:checked),
+#beat-piano-container:has(#toggle-beat-piano:checked),
+#beat-shooter-container:has(#toggle-beat-shooter:checked) {
     border-color: #00ffff !important;
     background-color: rgba(8, 47, 73, 0.55) !important;
     box-shadow: 0 0 16px rgba(0, 255, 255, 0.55), inset 0 0 8px rgba(0, 255, 255, 0.2) !important;
@@ -2448,3 +2451,63 @@ body.ui2-intro-active #menu-bg-hexagons .ui2-pcb-pins * {
 
 
 
+.rhythm-mode-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    overflow: hidden;
+    background: #050b19;
+}
+
+.rhythm-mode-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+}
+
+.rhythm-health {
+    position: absolute;
+    top: 5%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(45vw, 320px);
+    height: 22px;
+    border: 1px solid #22d3ee;
+    border-radius: 12px;
+    background: #101e32;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.rhythm-health-fill {
+    height: 100%;
+    background: #22d3ee;
+    transition: width 0.1s linear, background 0.1s;
+}
+
+.rhythm-health-low { background: #f43f5e; }
+
+.rhythm-health-label {
+    position: absolute;
+    inset: 0;
+    text-align: center;
+    color: white;
+    font: bold 13px sans-serif;
+}
+
+.rhythm-health-shake { animation: rhythm-health-shake 0.2s linear; }
+@keyframes rhythm-health-shake {
+    25% { margin-left: -4px; }
+    75% { margin-left: 4px; }
+}
+
+.rhythm-judgement {
+    position: absolute;
+    top: 29%;
+    width: 100%;
+    text-align: center;
+    color: #e7fbff;
+    font: bold 18px sans-serif;
+    pointer-events: none;
+}

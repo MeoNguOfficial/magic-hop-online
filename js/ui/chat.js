@@ -38,22 +38,6 @@ async function initChatModule(isAdmin, currentUser) {
         bodyArea.innerHTML = `<p class="text-center text-gray-500 py-4 font-orbitron animate-pulse" data-i18n="chat_restoring">${t('chat_restoring')}</p>`;
         if (typeof applyTranslations === 'function') applyTranslations();
 
-        // [NÂNG CẤP ĐỒNG BỘ SERVER]: Tự động gửi request lấy danh sách phòng chat của người dùng này từ Laravel Backend.
-        try {
-            if (window.ApiService) {
-                const syncResponse = await window.ApiService.getChatRooms();
-                const serverRooms = syncResponse.data?.data || syncResponse.data || [];
-                // Lọc phòng chat bất kỳ có trạng thái khác 'resolved' (giải quyết) và khác 'closed' (đóng)
-                const activeServerRoom = serverRooms.find(r => r.status !== 'resolved' && r.status !== 'closed');
-                if (activeServerRoom) {
-                    activeRoomId = activeServerRoom.id;
-                    localStorage.setItem('active_support_room_id', activeRoomId);
-                }
-            }
-        } catch (syncErr) {
-            console.warn("[Chat Sync] Không đồng bộ được danh sách phòng từ server, sử dụng fallback cache cũ:", syncErr);
-        }
-
         if (activeRoomId) {
             try {
                 const res = await window.ApiService.getChatRoom(activeRoomId);
@@ -73,8 +57,13 @@ async function initChatModule(isAdmin, currentUser) {
                     localStorage.removeItem('active_support_room_id');
                 }
             } catch (err) {
-                // Nếu phòng đã bị xóa hoặc lỗi, hủy ID cũ để người chơi tạo phòng mới
-                localStorage.removeItem('active_support_room_id');
+                if (err.response && (err.response.status === 403 || err.response.status === 404)) {
+                    localStorage.removeItem('active_support_room_id');
+                } else {
+                    console.warn('[Chat] Không thể khôi phục phòng hỗ trợ:', err);
+                    bodyArea.innerHTML = `<p class="text-center text-red-400 py-4 font-orbitron" data-i18n="chat_cannot_connect">${t('chat_cannot_connect')}</p>`;
+                    return;
+                }
             }
         }
 

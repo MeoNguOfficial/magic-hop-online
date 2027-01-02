@@ -612,6 +612,7 @@
         canActivate,
         isAdmin,
         isActive: () => isActive,
+        hasUsedRevive: () => usedRevives > 0,
         tryActivate,
         showTapToResume,
         playReadyCountdown,

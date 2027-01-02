@@ -3,6 +3,7 @@ const songSearchClearBtn = document.getElementById('song-search-clear');
 let currentFilterTerm = '';
 let filteredIndices = []; // Lưu trữ các index bài hát thỏa mãn điều kiện tìm kiếm
 let renderId = 0;
+let featuredDiscIndex = 0;
 
 // Thêm cấu hình Progressive Infinite Scrolling
 const PLAYLIST_MAX_VISIBLE = 20;
@@ -153,9 +154,9 @@ async function preloadBackendAndPassedStatusOnStartup() {
                 if (rawUser) {
                     try { userId = JSON.parse(rawUser)?.id; } catch (e) { }
                 }
+                if (!userId) throw new Error('Không thể đồng bộ điểm: thiếu ID người dùng.');
 
-                const scoreParams = { limit: 1000 };
-                if (userId) scoreParams.user_id = userId;
+                const scoreParams = { limit: 1000, user_id: userId, game_mode: 'hopper' };
 
                 devLog(`[SongSelector] Đang tải danh sách điểm từ Server cho userId = "${userId}"...`);
                 const res = await window.ApiService.getScores(scoreParams).catch((err) => {
@@ -189,7 +190,7 @@ async function preloadBackendAndPassedStatusOnStartup() {
                         const isAsianPass = Boolean(item.is_asian_mode_passed);
 
                         const easyVal = parseInt(item.easy_mode_score, 10) || 0;
-                        const normVal = parseInt(item.score, 10) || 0;
+                        const normVal = item.game_mode ? 0 : (parseInt(item.score, 10) || 0);
                         const hardVal = parseInt(item.hard_mode_score ?? item.rage_score, 10) || 0;
                         const asianVal = parseInt(item.asian_mode_score, 10) || 0;
 
@@ -1003,36 +1004,12 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
         return;
     }
 
-    // Xác định chế độ mặc định ban đầu nếu không chỉ định targetMode
-    let activeMode = targetMode;
-    if (!activeMode) activeMode = getActiveMode(['easy', 'asian', 'hard']);
-
-    const modeLabels = {
-        easy: { name: 'EASY', color: 'text-emerald-400', border: 'border-emerald-500', bgActive: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50' },
-        normal: { name: 'NORMAL', color: 'text-cyan-400', border: 'border-cyan-500', bgActive: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50' },
-        hard: { name: 'HARD', color: 'text-yellow-400', border: 'border-yellow-500', bgActive: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/50' },
-        asian: { name: 'ASIAN', color: 'text-rose-500', border: 'border-rose-500', bgActive: 'bg-rose-500/20 text-rose-300 border-rose-500/50' }
-    };
-
-    const currentModeInfo = modeLabels[activeMode] || modeLabels.normal;
+    const activeMode = 'hopper';
+    const currentModeInfo = { name: 'BEAT HOPPER', color: 'text-cyan-400' };
     const modalTitle = `TOP 10 - ${song.name}`;
-
-    const tabsHtml = `
-        <div class="grid grid-cols-4 gap-1.5 mb-3 p-1 bg-black/40 rounded-lg border border-cyan-500/20 text-[11px] font-orbitron font-bold">
-            ${['easy', 'normal', 'hard', 'asian'].map(m => {
-        const info = modeLabels[m];
-        const isActive = (m === activeMode);
-        const activeClass = isActive
-            ? `${info.bgActive} shadow-[0_0_8px_rgba(6,182,212,0.2)]`
-            : 'text-gray-400 hover:text-gray-200 border-transparent hover:bg-cyan-950/20';
-        return `<button type="button" class="lb-diff-tab py-1.5 px-1 rounded-md border text-center transition-all ${activeClass}" data-mode="${m}">${info.name}</button>`;
-    }).join('')}
-        </div>
-    `;
 
     const skeletonHtml = `
         <div id="lb-modal-container" class="w-full text-left space-y-2">
-            ${tabsHtml}
             <div id="lb-modal-list" class="w-full h-[240px] space-y-2 overflow-y-auto pr-1 custom-scrollbar">
                 <div class="animate-pulse space-y-2">
                     ${[1, 2, 3, 4, 5].map(i => `
@@ -1083,21 +1060,8 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
         }
     }
 
-    // Gắn sự kiện chuyển tab 4 độ khó
-    setTimeout(() => {
-        const tabBtns = document.querySelectorAll('.lb-diff-tab');
-        tabBtns.forEach(btn => {
-            btn.onclick = () => {
-                const mode = btn.dataset.mode;
-                if (mode && mode !== activeMode) {
-                    showLeaderboard(songIndex, false, mode);
-                }
-            };
-        });
-    }, 0);
-
     try {
-        const params = { mode: activeMode };
+        const params = { game_mode: activeMode };
         const options = forceRefresh ? { forceRefresh: true } : {};
         const response = await window.ApiService.getLeaderboard(song.id, params, options);
         const scores = response.data?.data || response.data || [];
@@ -1107,11 +1071,6 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
             'text-gray-200 font-bold',
             'text-orange-400 font-bold'
         ];
-        const getScoreByMode = {
-            easy: s => s.easy_mode_score ?? 0,
-            hard: s => s.hard_mode_score ?? s.rage_score ?? 0,
-            asian: s => s.asian_mode_score ?? 0
-        };
         let listHtml = '';
         if (scores.length === 0) {
             let t1 = typeof t === 'function' ? t('lb_no_score_1') : 'Chưa có ai đạt điểm trên chế độ ';
@@ -1121,8 +1080,7 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
             scores.forEach((s, idx) => {
                 const colorClass = RANK_COLORS[idx] || 'text-gray-300';
 
-                // Lấy chính xác điểm số theo đúng chế độ đang chọn
-                const scoreValue = getScoreByMode[activeMode]?.(s) ?? s.score ?? 0;
+                const scoreValue = s.score ?? 0;
 
                 listHtml += `
                 <div class="flex justify-between items-center bg-cyan-950/30 border border-cyan-500/20 p-2.5 rounded-lg hover:border-cyan-400/50 transition-all h-[44px]">
@@ -1730,8 +1688,6 @@ function promptPlayModeSelection(onSelect) {
 // ==========================================
 // FEATURED VINYL DISC HERO COMPONENT
 // ==========================================
-
-let featuredDiscIndex = 0;
 
 function updateFeaturedDisc(songIndex) {
     const list = (typeof activePlaylist !== 'undefined' && activePlaylist.length) ? activePlaylist : ((typeof playlist !== 'undefined' && playlist.length) ? playlist : []);

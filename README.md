@@ -2,6 +2,25 @@
 
 **Cyber Beat Hopper** (phiên bản hiện tại **v1.1.2**, phát triển trên nền tảng *MeoTN HOP ENGINE v3.7*) là một tựa game nhịp điệu (Rhythm Game) 3D mang phong cách Cyberpunk/Neon rực rỡ và cuốn hút. Game kết hợp hoàn hảo giữa lối chơi nảy gạch theo giai điệu dồn dập, kết nối **Online** (bảng xếp hạng, lưu tài khoản, đồng bộ đám mây), khả năng chơi ngoại tuyến toàn diện (PWA & Desktop Standalone) và hệ thống tùy biến sâu rộng.
 
+### Beat Piano và Beat Shooter
+
+- Chọn mode trong **Modification**; hiện chơi một lượt bài ở chế độ Thường và tắt các trợ giúp. Độ khó Easy/Normal/Hard/Asian vẫn áp dụng.
+- Beat Piano dùng 4 làn ngẫu nhiên, mặc định D/F/J/K hoặc chạm làn; Dash là nốt giữ, chấm lúc nhấn và nhả.
+- Beat Shooter dùng vị trí sinh tile của Beat Hopper, điều khiển ngang bằng chuột/chạm và tự bắn ở mỗi beat. Trúng vành được điểm thường và mất 1 HP; hai đầu Dash được chấm riêng.
+- Hai mode bắt đầu với 200 HP, giới hạn hồi 20 HP/giây và ngừng drain trong khoảng nghỉ dài hơn 1,5 giây. Điểm cục bộ được lưu tách riêng theo mode.
+- Hiện cả hai dùng mảng `beats` của Beat Hopper; các mảng `beats_for_piano` và `beats_for_shooter` chưa được dùng trong gameplay. Điểm server của hai mode chưa được tải lại khi chuyển tài khoản.
+
+### Kết nối backend
+
+- Bảng xếp hạng Beat Hopper yêu cầu đăng nhập và dùng một điểm tổng hợp cho mọi độ khó. Điểm kỷ lục cũ theo độ khó vẫn nằm trên thiết bị, không tự động nhập vào bảng xếp hạng mới.
+- Import beatmap từ Admin yêu cầu `name`, `url` (file cũ dùng `song` vẫn được) và mảng `beats`; các trường tùy chọn để trống được bỏ qua. JSON có thể chứa beat riêng cho Piano và Shooter.
+- Admin có thể quản lý trạng thái khóa/cấm tài khoản, beat Piano/Shooter và hệ số điểm cùng lịch sử thay đổi.
+- **Ban** chỉ cấm xếp hạng: người chơi vẫn đăng nhập và chơi được, thấy cảnh báo, điểm mới không được lưu và điểm cũ bị ẩn khỏi leaderboard. **Lock** mới chặn đăng nhập. Cần backend cùng phiên bản.
+- Tab Tài khoản cho xuất/nhập cài đặt và kỷ lục trên thiết bị (file `.bin` đã mã hóa). Chỉ nhập được khi đúng cả ID và username; kỷ lục luôn giữ mức cao hơn và không được gửi lên server. Khóa mã hóa nằm trong client nên không chống được người cố tình dịch ngược.
+- Trong mục tài khoản, người chơi có thể lưu cài đặt đã thay đổi lên server hoặc xác nhận tải cài đặt về thiết bị; tải về sẽ làm mới game. Các mục phụ thuộc thiết bị, bài hát đang chọn và `tile_detail_scale` chưa được đồng bộ.
+- Thông tin cá nhân cho phép cập nhật CCCD, CMND hoặc hộ chiếu bằng mật khẩu hiện tại qua HTTPS (hoặc localhost). Backend chưa hỗ trợ xem hoặc sửa tuổi.
+- Backend hiện xác minh điểm dựa trên số beat đã chạm; điểm từ Dash Block dài có thể vượt giới hạn này và chưa đồng bộ được.
+
 ---
 ## 🚀 Phiên Bản v1.1.2 Có gì mới?
 
@@ -14,7 +33,7 @@
 ## 🚀 Phiên Bản v1.1.1 Có gì mới?
 
 - **Extension Last Chance (Cơ hội cuối cùng — Phase 1):**
-  - Thêm công tắc bật/tắt trong tab **Extensions** (`ASSISTS & CONTROLS`), tối đa **1 lần hồi sinh / 1 lượt chơi**.
+  - Thêm công tắc bật/tắt trong tab **Modification** (`ASSISTS & CONTROLS`), tối đa **1 lần hồi sinh / 1 lượt chơi**.
   - Tự động khóa khi bật **Relax Mode**, **Bot Assist**, **Force Autoplay** hoặc **Natural Autoplay**
   - Đếm ngược **3s** (phát đủ 4 nhịp `3 → 2 → 1 → 0`), giữ âm nền chạy hết tự nhiên, hiện nút **Không cảm ơn** khi về `0`.
   - Tích hợp quảng cáo `60s` (nút `✕` sau `5s`, nhận thưởng sau `10s`, cảnh báo tạm dừng nếu thoát sớm); giữ nền đen khi kéo rèm đóng.

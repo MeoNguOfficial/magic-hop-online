@@ -674,6 +674,8 @@ function isAutoControlMode(useStorage) {
 }
 
 function canUsePointerLockControl() {
+    const pianoSelected = document.getElementById('toggle-beat-piano')?.checked;
+    if (window.rhythmScoreMode === 'piano' || (!gameStarted && pianoSelected)) return false;
     if (typeof pointerLockControlEnabled === 'undefined' || !pointerLockControlEnabled) {
         if (window.DEBUG_POINTERLOCK) console.log('[PointerLock] Không khóa: setting-off');
         return false;
@@ -3772,6 +3774,22 @@ function animate(rafTime) {
         return;
     }
 
+    if (rhythmModeUI) {
+        _physicsAccumulator = 0;
+        try {
+            rhythmModeUI.update();
+        } catch (error) {
+            console.error('[Rhythm mode] Playback failed:', error);
+            if (rhythmModeUI) {
+                rhythmModeUI.destroy();
+                rhythmModeUI = null;
+            }
+            returnToMenu();
+            showCyberModal({ title: 'Beat Piano / Beat Shooter', message: error.message, type: 'alert' });
+        }
+        return;
+    }
+
     const isStartMenuOpaqueIdle = !isPlaying &&
         typeof startScreen !== 'undefined' && startScreen &&
         startScreen.style.display !== 'none' &&
@@ -4541,6 +4559,8 @@ function animate(rafTime) {
                                 uData.dashComboBase
                             );
                             score += pointsToAward;
+                            // Mảng beat phải bao phủ cả điểm chiều dài dash, nếu không điểm hợp lệ bị coi là vượt mức
+                            for (let i = scoredDashPoints; i < passedDashScorePoints; i++) currentBeatHits.push(1);
                             uData.dashScorePointsAwarded = passedDashScorePoints;
                             if (lastDisplayedScore !== score) {
                                 scoreEl.textContent = formatScoreDisplay(score);
@@ -4576,6 +4596,9 @@ function animate(rafTime) {
                                 ball.position.x = actualExitX;
                                 ballTargetX = actualExitX;
                             }
+
+                            const dashLengthPoints = Math.max(1, Math.floor(dashLength / 3));
+                            for (let i = uData.dashScorePointsAwarded || 0; i < dashLengthPoints; i++) currentBeatHits.push(1);
 
                             const dashScoreRes = window.ScoreManagement.calculateDashHit(
                                 dashStartCenterHit,
@@ -5453,7 +5476,7 @@ async function gameVictory() {
 
     gameSpeed = 1.0;
     comboCount = 0;
-    currentBeatHits = [];
+    if (!window.rhythmScoreMode) currentBeatHits = [];
     window.currentBeatHits = currentBeatHits;
     nonPerfectStreak = 0;
     currentTileScale = 1.0;
@@ -5508,8 +5531,8 @@ async function gameVictory() {
         menuBtnElement.classList.add('opacity-0', 'pointer-events-none');
     }
     if (restartBtnElement) {
-        restartBtnElement.innerText = t('btn_endless') || "ENDLESS (KHÔNG HỒI KẾT)";
-        restartBtnElement.setAttribute('data-action', 'endless');
+        restartBtnElement.innerText = window.rhythmScoreMode ? (t('btn_restart') || "RESTART") : (t('btn_endless') || "ENDLESS (KHÔNG HỒI KẾT)");
+        restartBtnElement.setAttribute('data-action', window.rhythmScoreMode ? 'restart' : 'endless');
         restartBtnElement.style.opacity = '0';
         restartBtnElement.style.pointerEvents = 'none';
         restartBtnElement.style.transform = 'translateY(16px)';
@@ -5713,10 +5736,10 @@ async function gameVictory() {
         };
 
         try {
+            const localSave = saveBestScore(selectedSongIndex, score, true);
             if (typeof window.submitScoreToServer === 'function') {
-                window.submitScoreToServer(score, true, currentBeatHits);
+                window.submitScoreToServer(score, true, currentBeatHits, { localSave });
             }
-            saveBestScore(selectedSongIndex, score, true);
 
             oldBest = await oldBestPromise;
             if (canSave && score > oldBest) {
@@ -6557,10 +6580,10 @@ async function gameOver() {
         try {
             if (canSave) {
                 oldBest = await oldBestPromise;
+                const localSave = saveBestScore(selectedSongIndex, score);
                 if (typeof window.submitScoreToServer === 'function') {
-                    window.submitScoreToServer(score, false, currentBeatHits);
+                    window.submitScoreToServer(score, false, currentBeatHits, { isEndless: wasEndless, localSave });
                 }
-                saveBestScore(selectedSongIndex, score);
 
                 if (score > oldBest) {
                     if (bestScoreLabel) bestScoreLabel.innerText = formatScoreDisplay(score);
@@ -6639,6 +6662,13 @@ async function gameOver() {
 
 // --- RESET SCENE ---
 function resetGameScene() {
+    if (rhythmModeUI) {
+        rhythmModeUI.destroy();
+        rhythmModeUI = null;
+    }
+    window.rhythmScoreMode = null;
+    const rhythmDetails = document.getElementById('rhythm-result-details');
+    if (rhythmDetails) rhythmDetails.classList.add('hidden');
     releaseGameplayPointerLock();
     gameStarted = false;
     isPlaying = false;
@@ -6656,6 +6686,8 @@ function resetGameScene() {
     }
 
     score = 0;
+    currentBeatHits = [];
+    window.currentBeatHits = currentBeatHits;
     lastDisplayedScore = -1;      // BUG FIX: reset để score display không mang giá trị cũ sang lần chơi mới
     lastDisplayedPerfectHUD = -1; // BUG FIX: tương tự cho perfect streak HUD
     comboCount = 0;
@@ -7167,7 +7199,110 @@ async function handleIntro() {
     startGameBtn.addEventListener('click', doStartGameTransition);
 }
 
+let rhythmModeUI = null;
+
+function createRhythmModeSession(selectedMode) {
+    const mode = selectedMode === 'piano' ? 'mania' : 'beat_shooter';
+    return new window.RhythmSession.RhythmSession({
+        mode,
+        difficulty: getScoreMode(),
+        beats: beatmapBeats,
+        hpFactory: (gameMode, difficulty, times) => new window.HpDrain.HpDrain(gameMode, difficulty, times),
+        scoreManagement: window.ScoreManagement
+    });
+}
+
+function startRhythmMode(selectedMode, session) {
+    window.rhythmScoreMode = selectedMode;
+    score = 0;
+    comboCount = 0;
+    nonPerfectStreak = 0;
+    currentTileScale = 1;
+    currentBeatHits = session.hits;
+    window.currentBeatHits = currentBeatHits;
+    clearDashState();
+    clearPerfectComboUI();
+    let baseTileIndex = 0;
+    const suffixMin = new Array(session.notes.length + 1);
+    suffixMin[session.notes.length] = beatmapBeats.length;
+    for (let i = session.notes.length - 1; i >= 0; i--) {
+        suffixMin[i] = Math.min(session.notes[i].beatIndex, suffixMin[i + 1]);
+    }
+
+    function getTarget(note) {
+        while (note.beatIndex >= baseTileIndex + tiles.length) {
+            if (spawnTile(false) === false) throw new Error('Unable to spawn shooter beat');
+        }
+        const tile = tiles[note.beatIndex - baseTileIndex];
+        if (!tile) throw new Error('Shooter beat is no longer available');
+        const data = tile.userData;
+        const x = note.kind === 'dash_end' ? data.exitX : data.startX;
+        return { x, maxOffset: tileWidth * (data.scale || 1) / 2 + ballRadius * 1.25 };
+    }
+
+    let lastEvent = 0;
+    const details = document.getElementById('rhythm-result-details');
+    rhythmModeUI = window.RhythmModeUI.create({
+        session,
+        audio,
+        isPlaying: () => isPlaying,
+        getPlayerX: () => Math.max(-6.75, Math.min(6.75, ballTargetX)),
+        getTarget,
+        onChange: state => {
+            score = state.score;
+            comboCount = state.combo;
+            nonPerfectStreak = state.nonPerfectStreak;
+            currentTileScale = state.tileScale;
+            scoreEl.textContent = formatScoreDisplay(score);
+            if (state.eventCount !== lastEvent) {
+                lastEvent = state.eventCount;
+                if (comboCount > 0) triggerPerfectComboUI(comboCount);
+                else clearPerfectComboUI();
+            }
+            if (selectedMode === 'shooter') {
+                const keepFrom = suffixMin[state.nextPendingIndex];
+                while (baseTileIndex < keepFrom && tiles.length > 1) {
+                    pushTileToPool(tiles.shift());
+                    baseTileIndex++;
+                }
+            }
+        },
+        onFinish: (completed, state) => {
+            const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : BEATMAP_TOTAL_TIME;
+            const endTime = state.hp.deathTime === null ? audio.currentTime : state.hp.deathTime;
+            const progress = completed ? 100 : Math.min(100, Math.max(0, Math.floor(endTime / duration * 100)));
+            if (details) {
+                const title = selectedMode === 'piano' ? 'Beat Piano' : 'Beat Shooter';
+                const reason = completed ? t('normal_mode_completed') : t('rhythm_hp_depleted');
+                details.textContent = `${reason} · ${title} · ${getScoreMode().toUpperCase()} · ${progress}% · HP ${Math.ceil(state.hp.hp)} · ${t('rhythm_min_hp')} ${Math.ceil(state.hp.lowestHp)} · ${t('rhythm_max_miss_streak')} ${state.hp.maxMissStreak}`;
+                details.classList.remove('hidden');
+            }
+            rhythmModeUI.destroy();
+            rhythmModeUI = null;
+            if (completed) gameVictory();
+            else gameOver();
+        }
+    });
+}
+
 function startGame() {
+    const selectedMode = document.querySelector('input[name="game_mode"]:checked')?.value || 'hopper';
+    let rhythmSession = null;
+    if (selectedMode !== 'hopper') {
+        if (window.chosenPlayMode !== 'normal' || (typeof isAnyHelperModeActive === 'function' && isAnyHelperModeActive())) {
+            returnToMenu();
+            showCyberModal({ title: 'Beat Piano / Beat Shooter', message: t('rhythm_normal_only'), type: 'alert' });
+            return;
+        }
+        try {
+            rhythmSession = createRhythmModeSession(selectedMode);
+        } catch (error) {
+            console.error('[Rhythm mode] Invalid beatmap:', error);
+            showCyberModal({ title: 'Beatmap', message: error.message, type: 'alert' });
+            showTapToOverlay('start');
+            return;
+        }
+    }
     stopVictoryCompleteAudioEffect();
     if (typeof selectedSongIndex !== 'undefined' && selectedSongIndex !== null) {
         getBestScore(selectedSongIndex).catch(() => { });
@@ -7194,6 +7329,16 @@ function startGame() {
 
     clock.getDelta();
     setupGameStates();
+    if (rhythmSession) {
+        try {
+            startRhythmMode(selectedMode, rhythmSession);
+        } catch (error) {
+            console.error('[Rhythm mode] Unable to start:', error);
+            returnToMenu();
+            showCyberModal({ title: 'Beat Piano / Beat Shooter', message: error.message, type: 'alert' });
+            return;
+        }
+    }
 
     if (audioCtx && !useAudioContextFallback && audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => { });

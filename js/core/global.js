@@ -1412,7 +1412,8 @@ function isAnyHelperModeActive() {
 window.isAnyHelperModeActive = isAnyHelperModeActive;
 
 // --- XỬ LÝ ĐỒNG BỘ ĐIỂM SỐ & TRẠNG THÁI PASS LÊN SERVER ---
-async function submitScoreToServer(finalScore, isNormalModePassed = false, beatHistory = null) {
+async function submitScoreToServer(finalScore, isNormalModePassed = false, beatHistory = null, runOptions = {}) {
+    const gameMode = window.rhythmScoreMode || 'hopper';
     const isHelper = typeof isAnyHelperModeActive === 'function' ? isAnyHelperModeActive() : false;
 
     // 1. Nếu đang bật chế độ hỗ trợ (Autoplay / Relax / Bot Assist...), ngắt toàn bộ lệnh (không gửi điểm & không update pass status lên server)
@@ -1459,91 +1460,48 @@ async function submitScoreToServer(finalScore, isNormalModePassed = false, beatH
         console.log(`[Score Debug] Total Tiles Count: ${countOnes} | Theoretical Max: ${theoreticalMaxScore} | Max Allowed Score: ${maxAllowedScore} | Final Score: ${finalScore}`);
     }
 
+    const rejectAsCheat = async () => {
+        const revert = await Promise.resolve(runOptions.localSave).catch(() => null);
+        if (typeof revert === 'function') {
+            revert();
+            if (typeof renderBestScoreUI === 'function') renderBestScoreUI(selectedSongIndex);
+            if (typeof highScoreDisplay !== 'undefined') highScoreDisplay?.classList.add('hidden');
+        }
+        if (typeof showCyberModal === 'function') {
+            showCyberModal({
+                title: typeof t === 'function' ? t('score_cheat_title') : 'CHEAT WARNING',
+                message: typeof t === 'function' ? t('msg_score_cheat_warning') : 'Abnormal score detected.',
+                type: 'alert'
+            });
+        }
+    };
+
     // Xác minh điểm ở Client: Điểm không được vượt quá maxAllowedScore (theoreticalMaxScore)
     if (countOnes > 0) {
         if (finalScore > maxAllowedScore) {
             console.warn(`[Score Verification] Điểm số gửi lên (${finalScore}) vượt quá giới hạn tối đa cho phép từ mảng beat (${maxAllowedScore}). Hủy đồng bộ điểm số khả nghi.`);
-            if (typeof showCyberModal === 'function') {
-                showCyberModal({
-                    title: typeof t === 'function' ? t('score_cheat_title') : 'CẢNH BÁO GIAN LẬN',
-                    message: typeof t === 'function' ? t('msg_score_cheat_warning') : '⚠️ Phát hiện điểm số bất thường, bạn có đang dùng gian lận không?',
-                    type: 'alert'
-                });
-            }
+            await rejectAsCheat();
             return;
         }
     }
 
-    let normalScore = 0;
-    let rageScore = 0;
-    let easyScore = 0;
-    let asianScore = 0;
-    let normalPassed = false;
-    let ragePassed = false;
-    let easyPassed = false;
-    let asianPassed = false;
-
-    try {
-        const db = typeof getDB === 'function' ? await getDB() : (typeof initDB === 'function' ? await initDB() : null);
-        if (db) {
-            const tx = db.transaction("highScores", "readonly");
-            const store = tx.objectStore("highScores");
-            const request = store.get(selectedSongIndex);
-            const record = await new Promise((resolve) => {
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => resolve(null);
-            });
-            if (record) {
-                if (record.score) {
-                    try { normalScore = parseInt(atob(record.score)) || 0; } catch (e) {}
-                }
-                if (record.rageScore) {
-                    try { rageScore = parseInt(atob(record.rageScore)) || 0; } catch (e) {}
-                }
-                if (record.easyScore) {
-                    try { easyScore = parseInt(atob(record.easyScore)) || 0; } catch (e) {}
-                }
-                if (record.asianScore) {
-                    try { asianScore = parseInt(atob(record.asianScore)) || 0; } catch (e) {}
-                }
-                normalPassed = !!record.isNormalModePassed;
-                ragePassed = !!record.isRageModePassed;
-                easyPassed = !!record.isEasyModePassed;
-                asianPassed = !!record.isAsianModePassed;
-            }
-        }
-    } catch (e) {}
-
     const isEasy = window.EasyModeManager && window.EasyModeManager.isEnabled;
     const isRage = window.HardModeManager && window.HardModeManager.isEnabled;
     const isAsian = window.AsianModeManager && window.AsianModeManager.isEnabled;
-
-    let payload = {
-        beatmap_id: targetBeatmapId
+    const mode = isEasy ? 'easy' : isAsian ? 'asian' : isRage ? 'hard' : 'normal';
+    const payload = {
+        beatmap_id: targetBeatmapId,
+        game_mode: gameMode,
+        score: finalScore,
+        mode,
+        is_normal_mode_passed: gameMode === 'hopper' && mode === 'normal' && isNormalModePassed,
+        is_invert_controls: typeof invertControlsEnabled !== 'undefined' && invertControlsEnabled,
+        is_last_chance: typeof window.LastChanceExtension?.hasUsedRevive === 'function' && window.LastChanceExtension.hasUsedRevive(),
+        is_endless: runOptions.isEndless === true
     };
-
-    const hasEasyPassed = (isEasy && isNormalModePassed) || easyPassed || !!currentSong?.is_easy_mode_passed;
-    const hasNormalPassed = (!isEasy && !isRage && !isAsian && isNormalModePassed) || normalPassed || !!currentSong?.is_normal_mode_passed || !!currentSong?.is_passed;
-    const hasHardPassed = (isRage && isNormalModePassed) || ragePassed || !!currentSong?.is_hard_mode_passed;
-    const hasAsianPassed = (isAsian && isNormalModePassed) || asianPassed || !!currentSong?.is_asian_mode_passed;
-
-    // Ưu tiên độ khó giống logic cũ: Easy > Asian > Hard > Normal
-    const modeConfig = isEasy
-        ? { mode: 'easy', scoreKey: 'easy_mode_score', flags: { is_easy_mode: 1 }, passedKey: 'is_easy_mode_passed', passed: hasEasyPassed }
-        : isAsian
-            ? { mode: 'asian', scoreKey: 'asian_mode_score', flags: { is_asian_mode: 1 }, passedKey: 'is_asian_mode_passed', passed: hasAsianPassed }
-            : isRage
-                ? { mode: 'hard', scoreKey: 'hard_mode_score', flags: { is_hard_mode: 1, is_rage_mode: 1 }, passedKey: 'is_hard_mode_passed', passed: hasHardPassed }
-                : { mode: 'normal', scoreKey: 'score', flags: {}, passedKey: 'is_normal_mode_passed', passed: hasNormalPassed };
-
-    payload[modeConfig.scoreKey] = finalScore;
-    Object.assign(payload, modeConfig.flags);
-    payload.mode = modeConfig.mode;
-    if (modeConfig.passed) payload[modeConfig.passedKey] = 1;
 
     if (Array.isArray(beatsInput) && beatsInput.length > 0) {
         payload.beat = beatsInput;
-        payload.beats = beatsInput;
     }
 
     // 4. Gọi API gửi điểm số / trạng thái pass bài lên Server
@@ -1554,12 +1512,19 @@ async function submitScoreToServer(finalScore, isNormalModePassed = false, beatH
         const errorMsg = error?.response?.data?.message || error?.message || 'Xác minh điểm số thất bại.';
         console.error("[Score] Đồng bộ điểm thất bại:", errorMsg);
 
-        // Hiển thị thông báo khi bị lỗi 422 hoặc thất bại xác minh điểm số
-        if (status === 422 || (typeof errorMsg === 'string' && (errorMsg.includes('verification') || errorMsg.includes('exceeds') || errorMsg.includes('Xác minh')))) {
+        if (status === 403 && error.response.data?.is_banned) {
+            window.handleScoreBanned?.(error.response.data);
+        } else if (status === 422 && error.response.data?.errors?.score) {
+            await rejectAsCheat();
+        } else if (status === 422) {
             if (typeof showCyberModal === 'function') {
+                const errors = error.response?.data?.errors;
+                const details = errors && typeof errors === 'object'
+                    ? Object.values(errors).flat().filter(value => typeof value === 'string').join(' ')
+                    : errorMsg;
                 showCyberModal({
-                    title: typeof t === 'function' ? t('score_cheat_title') : 'CẢNH BÁO GIAN LẬN',
-                    message: typeof t === 'function' ? t('msg_score_cheat_warning') : '⚠️ Phát hiện điểm số bất thường, bạn có đang dùng gian lận không?',
+                    title: 'SCORE SYNC',
+                    message: typeof window.escapeHtml === 'function' ? window.escapeHtml(details || errorMsg) : 'Score synchronization failed.',
                     type: 'alert'
                 });
             }
@@ -2720,7 +2685,7 @@ document.addEventListener('click', (e) => {
     if (href.endsWith('terms.html') || href.includes('terms.html')) {
         e.preventDefault();
         e.stopPropagation();
-        window.openInGameViewer('terms.html', 'TERMS OF SERVICE / ĐIỀU KHOẢN DỊCH VỤ');
+        window.openInGameViewer('terms.html', 'TERMS & PRIVACY / ĐIỀU KHOẢN & QUYỀN RIÊNG TƯ');
         return;
     }
 }, true);

@@ -3361,7 +3361,7 @@
                             data-tab="tab-language" data-i18n="tab_language">Ngôn ngữ</button>
                         <button
                             class="tab-btn shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-1.5 rounded border border-cyan-500/20 uppercase font-orbitron transition-all"
-                            data-tab="tab-extensions" data-i18n="tab_extensions">Mở rộng</button>
+                            data-tab="tab-extensions" data-i18n="tab_extensions">Modification</button>
                     </div>
 
                     <!-- Settings Search Bar -->
@@ -4046,6 +4046,40 @@
                                 </div>
                                 <input type="checkbox" id="toggle-raw-input" class="accent-cyan-400 w-4 h-4">
                             </label>
+                            <div id="keybind-container" class="hidden pt-2 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex flex-col text-xs text-gray-300">
+                                        <span data-i18n="keybind_title">Phím điều khiển (PC)</span>
+                                        <span class="text-[9px] text-gray-500" data-i18n="keybind_desc">Bấm vào ô rồi
+                                            nhấn phím mới. Esc để hủy.</span>
+                                    </div>
+                                    <button type="button" id="keybind-reset" data-i18n="keybind_reset"
+                                        class="text-[9px] text-cyan-400 border border-cyan-500/30 rounded px-2 py-1 cursor-pointer">Mặc
+                                        định</button>
+                                </div>
+                                <div class="grid grid-cols-4 gap-2 text-center">
+                                    <div class="space-y-1">
+                                        <span class="text-[9px] text-gray-500">1</span>
+                                        <button type="button" data-keybind="0"
+                                            class="w-full h-10 rounded-lg border border-gray-700 bg-black/40 text-xs text-white font-bold font-orbitron cursor-pointer">D</button>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <span class="text-[9px] text-gray-500">2</span>
+                                        <button type="button" data-keybind="1"
+                                            class="w-full h-10 rounded-lg border border-gray-700 bg-black/40 text-xs text-white font-bold font-orbitron cursor-pointer">F</button>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <span class="text-[9px] text-gray-500">3</span>
+                                        <button type="button" data-keybind="2"
+                                            class="w-full h-10 rounded-lg border border-gray-700 bg-black/40 text-xs text-white font-bold font-orbitron cursor-pointer">J</button>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <span class="text-[9px] text-gray-500">4</span>
+                                        <button type="button" data-keybind="3"
+                                            class="w-full h-10 rounded-lg border border-gray-700 bg-black/40 text-xs text-white font-bold font-orbitron cursor-pointer">K</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- TAB: Gameplay -->
@@ -4637,7 +4671,7 @@
                         <div id="tab-extensions" class="tab-pane hidden space-y-5">
                             <div class="space-y-1 border-b border-cyan-500/20 pb-3">
                                 <span class="text-xs text-cyan-400 font-bold uppercase tracking-wider font-orbitron"
-                                    data-i18n="tab_extensions">Mở rộng</span>
+                                    data-i18n="tab_extensions">Modification</span>
                                 <p class="text-[9px] text-gray-500" data-i18n="extensions_desc">Các tính năng mở rộng bổ
                                     sung cho trò chơi.</p>
                             </div>
@@ -4777,6 +4811,77 @@
                                 </div>
 
                                 <div class="space-y-2.5 pl-1">
+                                    <!-- Beat Hopper (Default) -->
+                                    <label for="toggle-beat-hopper" id="beat-hopper-container"
+                                        class="difficulty-item flex items-center justify-between p-3 rounded-lg cursor-pointer select-none">
+                                        <div class="pr-3">
+                                            <div class="flex items-center gap-1.5 mb-0.5">
+                                                <span class="text-cyan-400 text-sm">🟦</span>
+                                                <h4 class="font-bold text-white text-sm">Beat Hopper</h4>
+                                            </div>
+                                            <p class="text-xs text-gray-400" data-i18n="beat_hopper_desc">Nhảy qua các
+                                                ô gạch theo nhịp nhạc</p>
+                                        </div>
+                                        <div class="relative inline-flex items-center cursor-pointer shrink-0">
+                                            <input type="radio" name="game_mode" value="hopper" id="toggle-beat-hopper"
+                                                class="sr-only peer" checked>
+                                            <div
+                                                class="w-11 h-6 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-gray-300 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500 peer-checked:after:bg-white shadow-[0_0_10px_rgba(6,182,212,0.3)]">
+                                            </div>
+                                        </div>
+                                    </label>
+
+                                    <!-- Beat Shooter -->
+                                    <label for="toggle-beat-shooter" id="beat-shooter-container"
+                                        class="difficulty-item flex items-center justify-between p-3 rounded-lg cursor-not-allowed select-none opacity-50 pointer-events-none" aria-disabled="true">
+                                        <div class="pr-3">
+                                            <div class="flex items-center gap-1.5 mb-0.5">
+                                                <span class="text-cyan-400 text-sm">🎯</span>
+                                                <h4 class="font-bold text-white text-sm">Beat Shooter</h4>
+                                            </div>
+                                            <p class="text-xs text-gray-400" data-i18n="beat_shooter_desc">Bắn mục tiêu
+                                                theo nhịp nhạc</p>
+                                        </div>
+                                        <div class="relative inline-flex items-center shrink-0">
+                                            <input type="radio" name="game_mode" value="shooter" id="toggle-beat-shooter"
+                                                class="sr-only peer" disabled>
+                                            <div
+                                                class="w-11 h-6 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-gray-300 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500 peer-checked:after:bg-white">
+                                            </div>
+                                        </div>
+                                    </label>
+
+                                    <!-- Beat Piano -->
+                                    <label for="toggle-beat-piano" id="beat-piano-container"
+                                        class="difficulty-item flex items-center justify-between p-3 rounded-lg cursor-not-allowed select-none opacity-50 pointer-events-none" aria-disabled="true">
+                                        <div class="pr-3">
+                                            <div class="flex items-center gap-1.5 mb-0.5">
+                                                <span class="text-cyan-400 text-sm">🎹</span>
+                                                <h4 class="font-bold text-white text-sm">Beat Piano</h4>
+                                            </div>
+                                            <p class="text-xs text-gray-400" data-i18n="beat_piano_desc">Gõ phím đàn 4K
+                                                theo nhịp nhạc</p>
+                                        </div>
+                                        <div class="relative inline-flex items-center shrink-0">
+                                            <input type="radio" name="game_mode" value="piano" id="toggle-beat-piano"
+                                                class="sr-only peer" disabled>
+                                            <div
+                                                class="w-11 h-6 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-gray-300 after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500 peer-checked:after:bg-white">
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- CATEGORY 3: Chill -->
+                            <div class="space-y-3 pt-3 border-t border-cyan-500/20">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm">🎧</span>
+                                    <h3 class="text-xs font-bold text-cyan-300 font-orbitron uppercase tracking-wider">
+                                        Chill</h3>
+                                </div>
+
+                                <div class="space-y-2.5 pl-1">
                                     <!-- Relax Mode -->
                                     <label for="toggle-relax-mode" id="relax-mode-container"
                                         class="extension-item flex items-center justify-between p-3 rounded-lg cursor-pointer select-none">
@@ -4799,7 +4904,7 @@
                                 </div>
                             </div>
 
-                            <!-- CATEGORY 3: Assists & Controls -->
+                            <!-- CATEGORY 4: Assists & Controls -->
                             <div class="space-y-3 pt-3 border-t border-cyan-500/20">
                                 <div class="flex items-center gap-2">
                                     <svg class="w-4 h-4 text-pink-400 shrink-0" fill="none" stroke="currentColor"
@@ -5062,6 +5167,7 @@
                 <div id="gameover-song-card-slot" class="w-full flex justify-center shrink-0"></div>
                 <h2 class="text-3xl sm:text-5xl md:text-6xl font-black text-pink-500 neon-glow-pink font-orbitron uppercase tracking-widest text-center animate-pulse drop-shadow-[0_0_20px_rgba(236,72,153,0.8)]"
                     data-i18n="game_over">GAME OVER</h2>
+                <div id="rhythm-result-details" class="hidden text-center text-xs text-cyan-200 font-orbitron"></div>
             </div>
 
             <!-- [VỊ TRÍ 2] Khóa Trung Tâm: Con số Điểm số cực đại -->
@@ -5683,12 +5789,18 @@
                     "js/core/variables.js",
                     "js/core/score_management.js",
                     "js/ui/settings.js",
+                    "js/ui/keybinds.js",
                     "js/audio/audio-manager.js",
                     "js/services/copyright_check.js",
                     "js/game/blocks/moving-blocks.js",
                     "js/game/modes/easy-mode.js",
                     "js/game/modes/hard-mode.js",
                     "js/game/modes/asian-mode.js",
+                    "js/game/modes/hp-drain.js",
+                    "js/game/modes/beat-shooter.js",
+                    "js/game/modes/beat-piano.js",
+                    "js/game/modes/rhythm-session.js",
+                    "js/game/modes/rhythm-ui.js",
                     "js/game/blocks/dash-blocks.js",
                     "js/game/blocks/normal-blocks.js",
                     "js/ui/personalize.js",
@@ -5704,6 +5816,7 @@
                     "js/ui/song-selector.js",
                     "js/ui/chat.js",
                     "js/ui/account.js",
+                    "js/ui/player-data.js",
                     "js/ui/tos-warning.js",
                     "js/services/ad-transition.js",
                     "js/game/assist/last-chance.js",

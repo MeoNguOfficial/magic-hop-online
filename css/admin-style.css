@@ -742,3 +742,105 @@ h3,
     .ctx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ctx-grid .ctx-btn-primary { grid-column: 1 / -1; }
 }
+
+/* ===== Tab Hệ số điểm ===== */
+.sf-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.sf-card {
+    --c: 34, 211, 238;
+    border: 1px solid rgba(var(--c), 0.25);
+    border-top: 2px solid rgb(var(--c));
+    border-radius: 0.75rem;
+    background: linear-gradient(180deg, rgba(var(--c), 0.08), rgba(0, 0, 0, 0.45) 90px);
+    overflow: hidden;
+}
+
+.sf-card[data-category="difficulty"] { --c: 251, 191, 36; }
+.sf-card[data-category="relax"] { --c: 74, 222, 128; }
+.sf-card[data-category="modifier"] { --c: 192, 132, 252; }
+
+.sf-card-title {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    color: rgb(var(--c));
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.score-factor-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background 0.2s;
+}
+
+.score-factor-form:hover { background: rgba(var(--c), 0.07); }
+
+.sf-info { flex: 1 1 170px; min-width: 0; }
+.sf-name { color: #f3f4f6; font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
+.sf-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.2rem; color: #6b7280; font-size: 0.7rem; }
+
+.sf-badge {
+    padding: 0 0.45rem;
+    border: 1px solid rgba(156, 163, 175, 0.35);
+    border-radius: 999px;
+    color: #9ca3af;
+}
+
+.sf-badge.ranked { border-color: rgba(74, 222, 128, 0.45); color: #4ade80; }
+
+.sf-value {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: rgb(var(--c));
+    font-family: 'Orbitron', sans-serif;
+}
+
+.sf-value input {
+    width: 5.25rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid rgba(var(--c), 0.35);
+    border-radius: 0.4rem;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    text-align: right;
+}
+
+.sf-value input:focus { outline: none; border-color: rgb(var(--c)); box-shadow: 0 0 10px rgba(var(--c), 0.35); }
+
+.sf-btn {
+    padding: 0.35rem 0.7rem;
+    border: 1px solid rgba(var(--c, 34, 211, 238), 0.45);
+    border-radius: 0.4rem;
+    color: rgb(var(--c, 34, 211, 238));
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: background 0.2s;
+}
+
+.sf-btn:hover:not(:disabled) { background: rgba(var(--c, 34, 211, 238), 0.18); }
+.sf-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.sf-btn-ghost { border-color: rgba(156, 163, 175, 0.25); color: #9ca3af; }
+
+#score-factor-history:not(:empty) {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid rgba(34, 211, 238, 0.25);
+    border-radius: 0.75rem;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+#score-factor-history p + p { margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px solid rgba(255, 255, 255, 0.06); }

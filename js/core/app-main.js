@@ -287,6 +287,7 @@
                         disableCut: false,
                         disablePaste: false,
                         seo: true,
+                        ignore: isAllowedBypass,
                         detectors: [0, 1, 2, 3, 4, 5, 6, 7],
                         ondevtoolopen: (type, next) => {
                             if (isAllowedBypass()) return;

@@ -32,6 +32,7 @@ const VALID_LOCAL_STORAGE_KEYS = new Set([
     'uiAnimationsEnabled',
     'spawnAnimationMode',
     'sensitivity',
+    'keybinds',
     'fakeBlocksEnabled',
     'preservePitchEnabled',
     'limitBeatmapAudioCount',
