@@ -14,7 +14,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 25
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -43,7 +43,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 25
 
       - name: Install npm dependencies
         run: npm ci || npm install
@@ -62,3 +62,4 @@ jobs:
         with:
           name: cyber-beat-hopper-ios-experimental
           path: dist-ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+
