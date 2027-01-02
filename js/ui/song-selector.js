@@ -187,7 +187,7 @@ async function preloadBackendAndPassedStatusOnStartup() {
 
                         const isNormalPass = Boolean(item.is_normal_mode_passed);
 
-                        const normVal = parseInt(item.score, 10) || 0;
+                        const normVal = fromServerScore(item.score);
 
                         if (targetBeatmapId) {
                             const songIndex = playlist.findIndex(s => {
@@ -1089,7 +1089,7 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
             scores.forEach((s, idx) => {
                 const colorClass = RANK_COLORS[idx] || 'text-gray-300';
 
-                const scoreValue = s.score ?? 0;
+                const scoreValue = fromServerScore(s.score);
 
                 listHtml += `
                 <div class="flex justify-between items-center bg-cyan-950/30 border border-cyan-500/20 p-2.5 rounded-lg hover:border-cyan-400/50 transition-all min-h-[44px]">
