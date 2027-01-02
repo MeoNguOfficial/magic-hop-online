@@ -1,0 +1,64 @@
+name: Experimental Apple Builds (macOS & iOS)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-macos-experimental:
+    name: Build macOS (Experimental)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install npm dependencies
+        run: npm ci || npm install
+
+      - name: Build macOS Experimental (.app / .dmg)
+        run: bash scripts/build-macos.sh
+
+      - name: Upload macOS Experimental Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyber-beat-hopper-macos-experimental
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/*.app
+
+  build-ios-experimental:
+    name: Build iOS (Experimental Simulator)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install npm dependencies
+        run: npm ci || npm install
+
+      - name: Install CocoaPods (if needed)
+        run: |
+          if ! command -v pod >/dev/null 2>&1; then
+            sudo gem install cocoapods
+          fi
+
+      - name: Build iOS Experimental (iphonesimulator)
+        run: bash scripts/build-ios.sh
+
+      - name: Upload iOS Experimental Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyber-beat-hopper-ios-experimental
+          path: dist-ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
