@@ -1871,6 +1871,8 @@
                             <option value="event_tet" data-i18n="theme_event_tet">Tết · Lunar New Year</option>
                             <option value="event_valentine" data-i18n="theme_event_valentine">Valentine's Day</option>
                             <option value="event_halloween" data-i18n="theme_event_halloween">Halloween</option>
+                            <option value="scene_japan" data-i18n="bg_scene_japan">Japan</option>
+                            <option value="scene_mountain" data-i18n="bg_scene_mountain">Mountain</option>
                         </select>
                         <p class="text-[9px] text-gray-400 mt-1" data-i18n="personalize_mix_preset_desc">Choose a mix to apply its matching background and environment.</p>
                     </div>
@@ -2276,6 +2278,36 @@
                                         <div class="flex flex-col gap-1">
                                             <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-sky-100" data-i18n="bg_season_winter">Mùa Đông</span>
                                             <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="bg_season_winter_desc">Không gian xanh băng tĩnh lặng.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="scene_japan">
+                                        <input type="radio" name="selected-bg-style" value="scene_japan" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-pink-300/20 overflow-hidden relative" style="background:linear-gradient(#6fb7ee,#ffe1e8 60%,#f3a9bd 61%,#dd7f9b)">
+                                            <div class="absolute top-[12%] left-[48%] w-8 h-8 rounded-full bg-[#ffe9b0] opacity-90"></div>
+                                            <img src="resources/japan-and-mountain-scenes/assets/nhat-ban/cong-torii.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 left-[10%] h-[74%] w-[26%] object-contain">
+                                            <img src="resources/japan-and-mountain-scenes/assets/nhat-ban/cay-anh-dao.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 right-[7%] h-full w-[34%] object-contain">
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-pink-200" data-i18n="bg_scene_japan">Nhật Bản</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="bg_scene_japan_desc">Núi Phú Sĩ, hoa anh đào và cổng torii.</p>
+                                        </div>
+                                    </label>
+                                    <label
+                                        class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/opt relative overflow-hidden select-none"
+                                        data-bg="scene_mountain">
+                                        <input type="radio" name="selected-bg-style" value="scene_mountain" class="hidden">
+                                        <div class="w-full h-24 rounded-xl border border-lime-300/20 overflow-hidden relative" style="background:linear-gradient(#3f8fe0,#d6f1ff 58%,#6faf45 59%,#4d8a32)">
+                                            <svg class="absolute inset-0 w-full h-full" viewBox="0 0 240 96" preserveAspectRatio="none" aria-hidden="true">
+                                                <path d="M0 68L42 26L72 52L112 12L154 57L191 20L240 64V96H0Z" fill="#7d9fce"/>
+                                            </svg>
+                                            <img src="resources/japan-and-mountain-scenes/assets/doi-nui/cay-thong.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 left-[5%] h-[78%] w-[18%] object-contain">
+                                            <img src="resources/japan-and-mountain-scenes/assets/doi-nui/nha-go.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 right-[8%] h-[55%] w-[30%] object-contain">
+                                        </div>
+                                        <div class="flex flex-col gap-1">
+                                            <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-lime-200" data-i18n="bg_scene_mountain">Đồi núi</span>
+                                            <p class="text-[10px] text-gray-400 leading-normal h-8" data-i18n="bg_scene_mountain_desc">Núi xanh, rừng thông và thung lũng hoa.</p>
                                         </div>
                                     </label>
                                 </div>
@@ -2993,6 +3025,34 @@
                                     <div class="flex items-center justify-between px-1">
                                         <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300 group-hover/env:text-cyan-400 transition-colors" data-i18n="env_season_winter">Rừng Thông Tuyết</span>
                                         <span class="text-sky-200/70 text-[10px]">WINTER</span>
+                                    </div>
+                                </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="scene_japan">
+                                    <input type="radio" name="selected-environment" value="scene_japan" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-pink-300/20 overflow-hidden relative" style="background:linear-gradient(#516e98 0%,#d8b7c6 58%,#293344 59%,#101923 100%)">
+                                        <img src="resources/japan-and-mountain-scenes/assets/nhat-ban/cong-torii.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 left-[5%] h-[78%] w-[28%] object-contain">
+                                        <img src="resources/japan-and-mountain-scenes/assets/nhat-ban/cay-anh-dao.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 right-[5%] h-[96%] w-[32%] object-contain">
+                                        <img src="resources/japan-and-mountain-scenes/assets/nhat-ban/thap-chua.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 left-[42%] h-[76%] w-[18%] object-contain">
+                                    </div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300" data-i18n="env_scene_japan">Môi trường Nhật Bản</span>
+                                        <span class="text-pink-300/70 text-[10px]">JAPAN</span>
+                                    </div>
+                                </label>
+                                <label
+                                    class="bg-option-card cursor-pointer p-3 rounded-2xl border border-cyan-500/20 hover:border-cyan-400/50 bg-black/60 transition-all flex flex-col gap-3 group/env relative overflow-hidden select-none"
+                                    data-environment="scene_mountain">
+                                    <input type="radio" name="selected-environment" value="scene_mountain" class="hidden">
+                                    <div class="w-full h-24 rounded-xl border border-lime-300/20 overflow-hidden relative" style="background:linear-gradient(#7898ba 0%,#d6e5ec 58%,#43613c 59%,#1b2a22 100%)">
+                                        <img src="resources/japan-and-mountain-scenes/assets/doi-nui/cay-thong.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 left-[2%] h-[84%] w-[18%] object-contain">
+                                        <img src="resources/japan-and-mountain-scenes/assets/doi-nui/nha-go.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 left-[29%] h-[60%] w-[32%] object-contain">
+                                        <img src="resources/japan-and-mountain-scenes/assets/doi-nui/cay-thong.png" alt="" loading="lazy" decoding="async" class="absolute bottom-0 right-[2%] h-[72%] w-[17%] object-contain">
+                                    </div>
+                                    <div class="flex items-center justify-between px-1">
+                                        <span class="font-bold text-xs uppercase font-orbitron tracking-wider text-gray-300" data-i18n="env_scene_mountain">Môi trường đồi núi</span>
+                                        <span class="text-lime-300/70 text-[10px]">MOUNTAIN</span>
                                     </div>
                                 </label>
                             </div>
@@ -5606,6 +5666,7 @@
                     "resources/rice/rice-responsive/rice-data.js",
                     "resources/rice/rice-responsive/rice-bg.js",
                     "resources/events/event-bg.js",
+                    "resources/japan-and-mountain-scenes/scene-bg.js",
                     "js/core/config.js",
                     "js/services/api.js",
                     "js/core/beatmap-format.js",

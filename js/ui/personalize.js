@@ -378,7 +378,9 @@
                 rice_ripe: ['rice_ripe', 'rice_ripe'],
                 event_tet: ['event_tet', 'event_tet'],
                 event_valentine: ['event_valentine', 'event_valentine'],
-                event_halloween: ['event_halloween', 'event_halloween']
+                event_halloween: ['event_halloween', 'event_halloween'],
+                scene_japan: ['scene_japan', 'scene_japan'],
+                scene_mountain: ['scene_mountain', 'scene_mountain']
             };
             if (mixPresetSelect && !mixPresetSelect._personalizeBound) {
                 mixPresetSelect._personalizeBound = true;

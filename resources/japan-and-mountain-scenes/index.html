@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nền Nhật Bản và đồi núi</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  #bg { position: fixed; inset: 0; }
+  nav { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; white-space: nowrap; }
+  button { font: 16px system-ui; padding: 8px 14px; border: 0; border-radius: 8px; cursor: pointer; }
+</style>
+<div id="bg"></div>
+<nav><button data-s="japan">Nhật Bản</button><button data-s="mountain">Đồi núi</button></nav>
+
+<script src="scene-bg.js"></script>
+<script>
+  const bg = SceneBG(document.getElementById('bg'), 'japan');
+  document.querySelectorAll('button').forEach(b => b.onclick = () => bg.set(b.dataset.s));
+</script>
+</html>

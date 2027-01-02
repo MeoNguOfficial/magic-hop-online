@@ -2429,7 +2429,9 @@ const THEMED_BACKGROUND_STYLES = {
     rice_ripe: { kind: 'rice', style: 'lua-chin', fog: 0x8fb6c5 },
     event_tet: { kind: 'event', style: 'tet', fog: 0x8f0f16 },
     event_valentine: { kind: 'event', style: 'valentine', fog: 0x9f4b69 },
-    event_halloween: { kind: 'event', style: 'halloween', fog: 0x25133a }
+    event_halloween: { kind: 'event', style: 'halloween', fog: 0x25133a },
+    scene_japan: { kind: 'scene', style: 'japan', fog: 0x9db3dc },
+    scene_mountain: { kind: 'scene', style: 'mountain', fog: 0x7d9fce }
 };
 
 function isThemedBackground(style) {
@@ -2571,6 +2573,8 @@ function updateThemedBackground(style) {
                 clumpColumnStep: 1.0,
                 clumpRowStep: 0.44
             });
+        } else if (config.kind === 'scene') {
+            themedBackgroundInstance = window.SceneBG(themedBackgroundHost, config.style);
         } else {
             themedBackgroundInstance = window.EventBG(themedBackgroundHost, config.style);
         }
@@ -3071,10 +3075,29 @@ const THEMED_ENVIRONMENT_ASSETS = {
     rice_ripe: { kind: 'rice', crop: 'thu-lua-chin' },
     event_tet: { kind: 'event', theme: 'tet' },
     event_valentine: { kind: 'event', theme: 'valentine' },
-    event_halloween: { kind: 'event', theme: 'halloween' }
+    event_halloween: { kind: 'event', theme: 'halloween' },
+    scene_japan: { kind: 'japan', folder: 'resources/japan-and-mountain-scenes/assets/nhat-ban' },
+    scene_mountain: { kind: 'mountain', folder: 'resources/japan-and-mountain-scenes/assets/doi-nui' }
 };
 const THEMED_ENVIRONMENT_BOUNDARY_GAP = 1.2;
 const THEMED_ENVIRONMENT_OUTWARD_OFFSET = 0.6;
+
+const SCENE_ENVIRONMENT_PROPS = {
+    japan: [
+        { file: 'cay-anh-dao.png', height: 9, distance: 12, aspect: 220 / 262 },
+        { file: 'co-ca-chep.png', height: 7.5, distance: 12, aspect: 130 / 244 },
+        { file: 'cong-torii.png', height: 7.5, distance: 11, aspect: 200 / 180 },
+        { file: 'den-da.png', height: 5.5, distance: 9, aspect: 90 / 140 },
+        { file: 'thap-chua.png', height: 8, distance: 12, aspect: 140 / 262 }
+    ],
+    mountain: [
+        { file: 'cay-thong.png', height: 9, distance: 12, aspect: 120 / 262 },
+        { file: 'co-hoa.png', height: 3, distance: 8.5, aspect: 140 / 70 },
+        { file: 'leu-trai.png', height: 5.5, distance: 11, aspect: 140 / 100 },
+        { file: 'nha-go.png', height: 6.5, distance: 12, aspect: 460 / 390 },
+        { file: 'tang-da.png', height: 4.5, distance: 9, aspect: 360 / 140 }
+    ]
+};
 
 const EVENT_ENVIRONMENT_PROPS = {
     tet: [
@@ -3281,7 +3304,7 @@ function updateThemedEnvironment(style, groundY) {
                             z
                         );
                     }
-                } else {
+                } else if (config.kind === 'event') {
                     const props = EVENT_ENVIRONMENT_PROPS[config.theme];
                     const prop = props[(row + sideIndex * 3) % props.length];
                     addEnvironmentInstance(
@@ -3291,6 +3314,16 @@ function updateThemedEnvironment(style, groundY) {
                         side * (prop.distance + (row % 3) * 0.35),
                         z,
                         prop.yOffset || 0
+                    );
+                } else {
+                    const props = SCENE_ENVIRONMENT_PROPS[config.kind];
+                    const prop = props[(row + sideIndex * 3) % props.length];
+                    addEnvironmentInstance(
+                        `${config.folder}/${prop.file}`,
+                        prop.height,
+                        prop.aspect,
+                        side * (prop.distance + (row % 3) * 0.35),
+                        z
                     );
                 }
             }
@@ -3302,7 +3335,7 @@ function updateThemedEnvironment(style, groundY) {
             environmentTextures,
             groundY,
             cameraZ,
-            config.kind === 'city' ? 1.0 : 0
+            config.kind === 'city' ? 1.0 : (config.kind === 'japan' || config.kind === 'mountain' ? 2.0 : 0)
         );
         themedEnvironmentGroup.userData.themedMaterials = Array.from(materialCache.values());
         scene.add(themedEnvironmentGroup);
