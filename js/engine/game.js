@@ -5323,8 +5323,7 @@ function stopVictoryCompleteAudioEffect() {
     _victoryAudioEffectRaf = 0;
 }
 
-function playVictoryResultBgm() {
-    let gameOverAudioToPlay = typeof gameOverRoundAudio !== 'undefined' ? gameOverRoundAudio : null;
+function playVictoryResultBgm(gameOverAudioToPlay = gameOverRoundAudio) {
     if (!gameOverAudioToPlay) return;
 
     if (gameOverAudioToPlay.fadeTimeout) clearTimeout(gameOverAudioToPlay.fadeTimeout);
@@ -6247,6 +6246,7 @@ async function gameOver() {
     }
 
     // Lưu lại trạng thái vòng chơi trước khi reset các biến
+    const endedRound = Math.max(activeRoundCount || 0, roundCount || 0);
     const wasEndless = isEndlessMode || activeEndlessMode || activeRoundCount >= 1 || roundCount >= 1;
 
     gameSpeed = 1.0;
@@ -6265,9 +6265,14 @@ async function gameOver() {
     clearPerfectComboUI();
 
     const hadMainSongPlaying = !!(typeof audio !== 'undefined' && audio && audio.src && !audio.paused);
+    const gameOverAudioToPlay = wasEndless && endedRound >= 2
+        ? gameOverRoundAudio
+        : gameOverDefaultAudio;
     if (hadMainSongPlaying) {
-        // Chỉ chạy hiệu ứng Game Over cho nhạc khi màn hình Mode Completed xuất hiện (nhanh hơn: 0.6s)
-        startVictoryCompleteAudioEffect(VICTORY_COMPLETE_AUDIO_DURATION, playVictoryResultBgm);
+        startVictoryCompleteAudioEffect(
+            VICTORY_COMPLETE_AUDIO_DURATION,
+            () => playVictoryResultBgm(gameOverAudioToPlay)
+        );
     } else {
         resetFailAudioEffect({ zeroGain: true, restorePitchFlag: true, restoreVolume: true });
         if (audio) {
@@ -6455,31 +6460,9 @@ async function gameOver() {
     // Hiển thị điểm cao UI với hiệu ứng loading dự phòng nếu backend chậm
     renderBestScoreUI(selectedSongIndex);
 
-    // Phân luồng phát nhạc Game Over
-    let gameOverAudioToPlay = null;
-    if (wasEndless) {
-        gameOverAudioToPlay = typeof gameOverRoundAudio !== 'undefined' ? gameOverRoundAudio : null;
-    } else {
-        gameOverAudioToPlay = typeof gameOverDefaultAudio !== 'undefined' ? gameOverDefaultAudio : null;
-    }
-
-    if (gameOverAudioToPlay) {
-        if (gameOverAudioToPlay.fadeTimeout) clearTimeout(gameOverAudioToPlay.fadeTimeout);
-        if (gameOverAudioToPlay.fadeInterval) clearInterval(gameOverAudioToPlay.fadeInterval);
-
-        if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume();
-        }
-        if (typeof useAudioContextFallback !== 'undefined' && useAudioContextFallback) {
-            gameOverAudioToPlay.volume = (typeof isMfxGameOverMuted !== 'undefined' && isMfxGameOverMuted) ? 0 : (typeof mfxGameOverVolume !== 'undefined' ? mfxGameOverVolume : 0.8);
-        } else if (typeof mfxGameOverGainNode !== 'undefined' && mfxGameOverGainNode && typeof audioCtx !== 'undefined' && audioCtx) {
-            const now = audioCtx.currentTime;
-            mfxGameOverGainNode.gain.cancelScheduledValues(now);
-            const targetVol = (typeof isMfxGameOverMuted !== 'undefined' && isMfxGameOverMuted) ? 0 : (typeof mfxGameOverVolume !== 'undefined' ? mfxGameOverVolume : 0.8);
-            mfxGameOverGainNode.gain.setValueAtTime(targetVol, now);
-        }
-        gameOverAudioToPlay.currentTime = 0;
-        gameOverAudioToPlay.play().catch(() => { });
+    // Phát ngay nếu không cần chờ hiệu ứng làm chậm nhạc game.
+    if (!hadMainSongPlaying) {
+        playVictoryResultBgm(gameOverAudioToPlay);
     }
 
     // Callback hoàn tất chạy điểm: Lưu kết quả & kích hoạt Anime hiện nút bấm
@@ -6724,6 +6707,11 @@ function resetGameScene() {
 
     cleanUpOldObjects();
 
+    if (camera) {
+        camera.position.set(0, 6.8, 13.2);
+        camera.lookAt(0, 1.6, -6.8);
+    }
+
     if (typeof resetEnvironmentPositions === 'function') {
         resetEnvironmentPositions();
     }
@@ -6814,11 +6802,6 @@ function resetGameScene() {
 
     if (gainNode) {
         gainNode.gain.value = (typeof isGameMuted !== 'undefined' && isGameMuted) ? 0 : gameVolume;
-    }
-
-    if (camera) {
-        camera.position.set(0, 6.8, 13.2);
-        camera.lookAt(0, 1.6, -6.8);
     }
 
     gameStarted = false;
