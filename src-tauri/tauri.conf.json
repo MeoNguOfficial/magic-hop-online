@@ -46,7 +46,6 @@
       }
     },
     "macOS": {
-      "category": "public.app-category.music-games",
       "minimumSystemVersion": "10.15"
     }
   }

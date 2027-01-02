@@ -28,6 +28,11 @@ fi
 echo "[1/4] Dong bo web assets vao www/..."
 node scripts/prepare-www.js
 
+if [[ ! -d "node_modules/@capacitor/ios" ]]; then
+    echo "[2/4] Dang cai dat @capacitor/ios (tam thoi cho ban build iOS)..."
+    npm install --no-save @capacitor/ios@^8.6.0
+fi
+
 if [[ ! -d "ios" ]]; then
     echo "[2/4] Chua co thu muc ios/, dang khoi tao Capacitor iOS project..."
     npx --yes @capacitor/cli add ios
