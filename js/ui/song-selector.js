@@ -181,18 +181,13 @@ async function preloadBackendAndPassedStatusOnStartup() {
                     }
 
                     scoresData.forEach(item => {
+                        if (item.game_mode && item.game_mode !== 'hopper') return;
                         const rawBeatmapId = item.beatmap_id ?? item.beatmapId ?? item.song_id ?? item.songId ?? item.map_id ?? item.beatmap?.id ?? item.song?.id ?? item.beatmap?.beatmap_id;
                         const targetBeatmapId = (rawBeatmapId !== undefined && rawBeatmapId !== null) ? String(rawBeatmapId) : null;
 
-                        const isEasyPass = Boolean(item.is_easy_mode_passed);
-                        const isNormalPass = Boolean(item.is_normal_mode_passed ?? item.is_normal_passed ?? item.is_passed);
-                        const isHardPass = Boolean(item.is_hard_mode_passed ?? item.is_rage_mode_passed);
-                        const isAsianPass = Boolean(item.is_asian_mode_passed);
+                        const isNormalPass = Boolean(item.is_normal_mode_passed);
 
-                        const easyVal = parseInt(item.easy_mode_score, 10) || 0;
-                        const normVal = item.game_mode ? 0 : (parseInt(item.score, 10) || 0);
-                        const hardVal = parseInt(item.hard_mode_score ?? item.rage_score, 10) || 0;
-                        const asianVal = parseInt(item.asian_mode_score, 10) || 0;
+                        const normVal = parseInt(item.score, 10) || 0;
 
                         if (targetBeatmapId) {
                             const songIndex = playlist.findIndex(s => {
@@ -206,11 +201,8 @@ async function preloadBackendAndPassedStatusOnStartup() {
                             if (songIndex !== -1) {
                                 const targetSong = playlist[songIndex];
 
-                                if (isEasyPass) targetSong.is_easy_mode_passed = true;
                                 if (isNormalPass) targetSong.is_normal_mode_passed = true;
-                                if (isHardPass) targetSong.is_hard_mode_passed = true;
-                                if (isAsianPass) targetSong.is_asian_mode_passed = true;
-                                if (isEasyPass || isNormalPass || isHardPass || isAsianPass) targetSong.is_passed = true;
+                                if (isNormalPass) targetSong.is_passed = true;
 
                                 if (store) {
                                     try {
@@ -219,15 +211,9 @@ async function preloadBackendAndPassedStatusOnStartup() {
                                             const rec = req.result || { songIndex };
                                             let changed = false;
 
-                                            if (isEasyPass) { rec.isEasyModePassed = true; changed = true; }
                                             if (isNormalPass) { rec.isNormalModePassed = true; changed = true; }
-                                            if (isHardPass) { rec.isRageModePassed = true; changed = true; }
-                                            if (isAsianPass) { rec.isAsianModePassed = true; changed = true; }
 
-                                            if (easyVal > 0) { rec.easyScore = btoa(easyVal.toString()); changed = true; }
                                             if (normVal > 0) { rec.score = btoa(normVal.toString()); changed = true; }
-                                            if (hardVal > 0) { rec.rageScore = btoa(hardVal.toString()); changed = true; }
-                                            if (asianVal > 0) { rec.asianScore = btoa(asianVal.toString()); changed = true; }
 
                                             if (changed) store.put(rec);
                                         };
@@ -991,6 +977,29 @@ function updatePreviewUI(index, state) {
     btn.querySelector('.label-text')?.classList.toggle('opacity-0', state === 'loading' || state === 'playing');
 }
 
+// Nhãn modification của một kỷ lục. Bản ghi cũ có modification = null nên không hiện gì
+function renderModificationTags(modification) {
+    if (!modification) return '';
+    const vi = typeof activeLang !== 'undefined' && activeLang === 'vi';
+    const difficulties = {
+        easy: [vi ? 'Dễ' : 'Easy', 'text-green-400'],
+        normal: [vi ? 'Thường' : 'Normal', 'text-cyan-300'],
+        hard: [vi ? 'Khó' : 'Hard', 'text-orange-400'],
+        asian: ['Asian', 'text-red-400']
+    };
+    const tags = [];
+    if (difficulties[modification.difficulty]) tags.push(difficulties[modification.difficulty]);
+    if (modification.invert_controls) tags.push([vi ? 'Đảo ĐK' : 'Invert', 'text-purple-400']);
+    if (modification.last_chance) tags.push(['Last Chance', 'text-yellow-300']);
+    if (modification.no_fail) tags.push(['No Fail', 'text-gray-300']);
+    const speed = Number(modification.custom_speed);
+    if (speed > 1) tags.push([`x${speed}`, 'text-pink-400']);
+
+    return `<div class="flex flex-wrap gap-1 mt-0.5">${tags.map(([text, color]) =>
+        `<span class="px-1 rounded border border-white/10 bg-black/40 text-[8px] font-orbitron ${color}">${text}</span>`).join('')}</div>`;
+}
+window.renderModificationTags = renderModificationTags;
+
 async function showLeaderboard(songIndex, forceRefresh = false, targetMode = null) {
     const song = playlist[songIndex];
     if (!song || !song.id) {
@@ -1083,10 +1092,13 @@ async function showLeaderboard(songIndex, forceRefresh = false, targetMode = nul
                 const scoreValue = s.score ?? 0;
 
                 listHtml += `
-                <div class="flex justify-between items-center bg-cyan-950/30 border border-cyan-500/20 p-2.5 rounded-lg hover:border-cyan-400/50 transition-all h-[44px]">
+                <div class="flex justify-between items-center bg-cyan-950/30 border border-cyan-500/20 p-2.5 rounded-lg hover:border-cyan-400/50 transition-all min-h-[44px]">
                     <div class="flex items-center gap-3">
                         <span class="w-6 text-center text-xs font-orbitron ${colorClass}">#${idx + 1}</span>
-                        <span class="text-xs font-bold text-white truncate max-w-[130px] font-orbitron">${s.user?.realname || s.user?.username || 'Unknown'}</span>
+                        <div class="min-w-0">
+                            <span class="block text-xs font-bold text-white truncate max-w-[130px] font-orbitron">${window.escapeHtml ? window.escapeHtml(s.user?.realname || s.user?.username || 'Unknown') : (s.user?.realname || s.user?.username || 'Unknown')}</span>
+                            ${renderModificationTags(s.modification)}
+                        </div>
                     </div>
                     <div class="flex flex-col items-end">
                         <span class="${currentModeInfo.color} font-orbitron font-bold text-xs">${formatScoreDisplay(scoreValue)}</span>

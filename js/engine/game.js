@@ -5548,6 +5548,7 @@ async function gameVictory() {
     }
 
     // Hiển thị UI ban đầu
+    hideScoreBreakdown();
     finalScoreEl.textContent = "0";
     updateFinalScoreStyle(0, score);
     highScoreDisplay.classList.add('hidden');
@@ -5742,8 +5743,11 @@ async function gameVictory() {
             }
 
             oldBest = await oldBestPromise;
-            if (canSave && score > oldBest) {
-                if (bestScoreLabel) bestScoreLabel.innerText = formatScoreDisplay(score);
+            // Kỷ lục đã nhân hệ số nên phải so bằng điểm cuối, không phải điểm thô
+            const finalScore = calculateFinalScore(score) ?? 0;
+            if (canSave) showScoreBreakdown(finalScoreEl, score);
+            if (canSave && finalScore > oldBest) {
+                if (bestScoreLabel) bestScoreLabel.innerText = formatScoreDisplay(finalScore);
                 highScoreDisplay.classList.remove('hidden');
                 if (hasAnime) {
                     anime({
@@ -6394,6 +6398,7 @@ async function gameOver() {
     }
 
     // Hiển thị UI ban đầu
+    hideScoreBreakdown();
     finalScoreEl.textContent = "0";
     updateFinalScoreStyle(0, score);
     highScoreDisplay.classList.add('hidden');
@@ -6580,13 +6585,15 @@ async function gameOver() {
         try {
             if (canSave) {
                 oldBest = await oldBestPromise;
-                const localSave = saveBestScore(selectedSongIndex, score);
+                const localSave = saveBestScore(selectedSongIndex, score, false, { isEndless: wasEndless });
                 if (typeof window.submitScoreToServer === 'function') {
                     window.submitScoreToServer(score, false, currentBeatHits, { isEndless: wasEndless, localSave });
                 }
 
-                if (score > oldBest) {
-                    if (bestScoreLabel) bestScoreLabel.innerText = formatScoreDisplay(score);
+                const finalScore = calculateFinalScore(score, { isEndless: wasEndless }) ?? 0;
+                showScoreBreakdown(finalScoreEl, score, { isEndless: wasEndless });
+                if (finalScore > oldBest) {
+                    if (bestScoreLabel) bestScoreLabel.innerText = formatScoreDisplay(finalScore);
                     highScoreDisplay.classList.remove('hidden');
                     if (hasAnime) {
                         anime({

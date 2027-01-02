@@ -628,9 +628,10 @@ window.mergeIntoPlaylist = function (newMaps) {
                 hasChanged = true;
             }
 
-            ['is_easy_mode_passed', 'is_normal_mode_passed', 'is_hard_mode_passed', 'is_asian_mode_passed', 'is_passed'].forEach(field => {
-                if (newMap[field] !== undefined && newMap[field] !== existing[field]) {
-                    updatedFields[field] = newMap[field];
+            // Cờ passed chỉ được chuyển từ false sang true, dữ liệu API không được ghi đè mất kết quả vừa chơi
+            ['is_normal_mode_passed', 'is_passed'].forEach(field => {
+                if (newMap[field] && !existing[field]) {
+                    updatedFields[field] = true;
                     hasChanged = true;
                 }
             });

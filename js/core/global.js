@@ -1412,7 +1412,7 @@ function isAnyHelperModeActive() {
 window.isAnyHelperModeActive = isAnyHelperModeActive;
 
 // --- XỬ LÝ ĐỒNG BỘ ĐIỂM SỐ & TRẠNG THÁI PASS LÊN SERVER ---
-async function submitScoreToServer(finalScore, isNormalModePassed = false, beatHistory = null, runOptions = {}) {
+async function submitScoreToServer(rawScore, isNormalModePassed = false, beatHistory = null, runOptions = {}) {
     const gameMode = window.rhythmScoreMode || 'hopper';
     const isHelper = typeof isAnyHelperModeActive === 'function' ? isAnyHelperModeActive() : false;
 
@@ -1457,7 +1457,7 @@ async function submitScoreToServer(finalScore, isNormalModePassed = false, beatH
     } catch (e) {}
 
     if (isDevMode || isAdminUser) {
-        console.log(`[Score Debug] Total Tiles Count: ${countOnes} | Theoretical Max: ${theoreticalMaxScore} | Max Allowed Score: ${maxAllowedScore} | Final Score: ${finalScore}`);
+        console.log(`[Score Debug] Total Tiles Count: ${countOnes} | Theoretical Max: ${theoreticalMaxScore} | Max Allowed Score: ${maxAllowedScore} | Raw Score: ${rawScore}`);
     }
 
     const rejectAsCheat = async () => {
@@ -1478,8 +1478,8 @@ async function submitScoreToServer(finalScore, isNormalModePassed = false, beatH
 
     // Xác minh điểm ở Client: Điểm không được vượt quá maxAllowedScore (theoreticalMaxScore)
     if (countOnes > 0) {
-        if (finalScore > maxAllowedScore) {
-            console.warn(`[Score Verification] Điểm số gửi lên (${finalScore}) vượt quá giới hạn tối đa cho phép từ mảng beat (${maxAllowedScore}). Hủy đồng bộ điểm số khả nghi.`);
+        if (rawScore > maxAllowedScore) {
+            console.warn(`[Score Verification] Điểm số gửi lên (${rawScore}) vượt quá giới hạn tối đa cho phép từ mảng beat (${maxAllowedScore}). Hủy đồng bộ điểm số khả nghi.`);
             await rejectAsCheat();
             return;
         }
@@ -1492,11 +1492,11 @@ async function submitScoreToServer(finalScore, isNormalModePassed = false, beatH
     const payload = {
         beatmap_id: targetBeatmapId,
         game_mode: gameMode,
-        score: finalScore,
+        score: rawScore, // điểm gốc, backend tự nhân hệ số
         mode,
         is_normal_mode_passed: gameMode === 'hopper' && mode === 'normal' && isNormalModePassed,
         is_invert_controls: typeof invertControlsEnabled !== 'undefined' && invertControlsEnabled,
-        is_last_chance: typeof window.LastChanceExtension?.hasUsedRevive === 'function' && window.LastChanceExtension.hasUsedRevive(),
+        is_last_chance: getScoreModifiers().is_last_chance,
         is_endless: runOptions.isEndless === true
     };
 
@@ -1506,7 +1506,26 @@ async function submitScoreToServer(finalScore, isNormalModePassed = false, beatH
 
     // 4. Gọi API gửi điểm số / trạng thái pass bài lên Server
     try {
-        await window.ApiService.postScore(payload);
+        // Chốt giá trị trước khi await, người chơi có thể đã đổi bài
+        const songIndex = selectedSongIndex;
+        await syncScoreFactors(true); // lấy hệ số mới nhất trước khi đối chiếu
+        const expected = calculateFinalScore(rawScore, { isEndless: runOptions.isEndless === true });
+        const response = await window.ApiService.postScore(payload);
+        const result = response?.data?.data ?? response?.data;
+
+        // Đối chiếu: điểm client (không cộng 500) không được vượt điểm backend
+        const serverScore = parseInt(result?.score, 10);
+        if (expected !== null && result?.ranked !== false && Number.isFinite(serverScore)) {
+            const revert = await Promise.resolve(runOptions.localSave).catch(() => null);
+            if (expected > serverScore) {
+                console.warn(`[Score] Hoàn tác: client ${expected} > server ${serverScore}`);
+                if (typeof revert === 'function') revert();
+                if (typeof highScoreDisplay !== 'undefined') highScoreDisplay?.classList.add('hidden');
+                if (typeof renderBestScoreUI === 'function') renderBestScoreUI(songIndex);
+            } else {
+                await applyServerScore(songIndex, fromServerScore(serverScore));
+            }
+        }
     } catch (error) {
         const status = error?.response?.status;
         const errorMsg = error?.response?.data?.message || error?.message || 'Xác minh điểm số thất bại.';
@@ -2550,6 +2569,7 @@ window.syncDifficultyToggles = function () {
     setItemActive(cEasy, activeMode === 'easy', 'mode-active-easy');
     setItemActive(cHard, activeMode === 'hard', 'mode-active-hard');
     setItemActive(cAsian, activeMode === 'asian', 'mode-active-asian');
+    window.renderScoreMultipliers?.();
 };
 
 function initDifficultyUIEvents() {

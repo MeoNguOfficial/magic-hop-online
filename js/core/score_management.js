@@ -13,7 +13,7 @@ function initDB() {
         return getDB(); // Sử dụng chung connection từ cacheManager.js để tránh xung đột
     }
     return new Promise((resolve) => {
-        const request = indexedDB.open("MagicHopDB", 2);
+        const request = indexedDB.open("MagicHopDB"); // không ghi version để không xung đột với cacheManager.js
         request.onupgradeneeded = (e) => {
             const db = e.target.result;
             if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -32,9 +32,10 @@ function getScoreMode() {
 }
 window.getScoreMode = getScoreMode;
 
+// Backend chỉ lưu MỘT điểm cho mỗi (beatmap, game mode), độ khó đã được tính vào hệ số
 function getScoreCacheKey(songIndex) {
     const gameMode = window.rhythmScoreMode || 'hopper';
-    return `${songIndex}_${getScoreMode()}${gameMode === 'hopper' ? '' : `_${gameMode}`}`;
+    return gameMode === 'hopper' ? `${songIndex}` : `${songIndex}_${gameMode}`;
 }
 window.getScoreCacheKey = getScoreCacheKey;
 
@@ -42,38 +43,30 @@ function getScoreRecordKey(songIndex, gameMode) {
     return gameMode === 'hopper' ? songIndex : `${songIndex}:${gameMode}`;
 }
 
+function decodeScore(val) {
+    if (val === undefined || val === null) return 0;
+    if (typeof val === 'number') return val;
+    try {
+        const decoded = parseInt(atob(val), 10);
+        return isNaN(decoded) ? parseInt(val, 10) || 0 : decoded;
+    } catch (e) {
+        return parseInt(val, 10) || 0;
+    }
+}
+
+function readScoreRecord(db, recordKey) {
+    return new Promise((resolve) => {
+        const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(recordKey);
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => resolve(null);
+    });
+}
+
 async function getLocalBestScore(songIndex) {
     const gameMode = window.rhythmScoreMode || 'hopper';
-    const mode = getScoreMode();
     const db = await initDB();
-    return new Promise((resolve) => {
-        const transaction = db.transaction(STORE_NAME, "readonly");
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.get(getScoreRecordKey(songIndex, gameMode));
-        request.onsuccess = () => {
-            if (request.result) {
-                let propName = 'score';
-                if (mode === 'easy') propName = 'easyScore';
-                else if (mode === 'asian') propName = 'asianScore';
-                else if (mode === 'hard') propName = 'rageScore';
-
-                const val = request.result[propName];
-                if (val !== undefined && val !== null) {
-                    if (typeof val === 'number') return resolve(val);
-                    try {
-                        const decoded = parseInt(atob(val));
-                        return resolve(isNaN(decoded) ? parseInt(val) || 0 : decoded);
-                    } catch (e) {
-                        return resolve(parseInt(val) || 0);
-                    }
-                }
-                resolve(0);
-            } else {
-                resolve(0);
-            }
-        };
-        request.onerror = () => resolve(0);
-    });
+    const record = await readScoreRecord(db, getScoreRecordKey(songIndex, gameMode));
+    return decodeScore(record?.score);
 }
 
 async function getBestScore(songIndex) {
@@ -133,7 +126,165 @@ function renderBestScoreUI(songIndex) {
 }
 window.renderBestScoreUI = renderBestScoreUI;
 
-async function saveBestScore(songIndex, score, isPassed = false) {
+// ============================================================
+//  HỆ SỐ ĐIỂM (mô phỏng UserScoreController::store)
+//  Giá trị mặc định theo trang "Hệ số điểm", có thể nạp đè bằng setScoreFactors()
+// ============================================================
+// Backend cộng thêm 500 làm biên đối chiếu, không phải điểm của người chơi
+const SCORE_BASE_BONUS = 500;
+function fromServerScore(serverScore) {
+    return Math.max(0, (parseInt(serverScore, 10) || 0) - SCORE_BASE_BONUS);
+}
+window.fromServerScore = fromServerScore;
+const scoreFactors = {
+    'game_mode:hopper': [1, true],
+    'game_mode:shooter': [1, true],
+    'game_mode:piano': [1, true],
+    'difficulty:easy': [0.75, true],
+    'difficulty:normal': [1, true],
+    'difficulty:hard': [1.5, true],
+    'difficulty:asian': [2, true],
+    'relax:relax_mode': [0, false],
+    'modifier:bot_assist': [0, false],
+    'modifier:invert_controls': [1.25, true],
+    'modifier:last_chance': [0.8, true],
+    'modifier:no_fail': [0.5, true]
+};
+const MODIFIER_FACTORS = {
+    is_relax_mode: 'relax:relax_mode',
+    is_bot_assist: 'modifier:bot_assist',
+    is_invert_controls: 'modifier:invert_controls',
+    is_last_chance: 'modifier:last_chance',
+    is_no_fail: 'modifier:no_fail'
+};
+
+// rows: [{ category, key, multiplier, save_to_leaderboard }]
+function setScoreFactors(rows) {
+    (rows || []).forEach(r => {
+        const multiplier = Number(r?.multiplier);
+        const id = `${r?.category}:${r?.key}`;
+        if (!Number.isFinite(multiplier)) return;
+        const ranked = r.save_to_leaderboard === undefined
+            ? (scoreFactors[id]?.[1] ?? true)
+            : !!Number(r.save_to_leaderboard);
+        scoreFactors[id] = [multiplier, ranked];
+    });
+}
+window.setScoreFactors = setScoreFactors;
+
+const SCORE_FACTORS_CACHE_KEY = 'scoreFactorsCache';
+let scoreFactorsLoadedAt = 0;
+
+// Dùng bản đã lưu lần trước cho khách / offline
+try {
+    setScoreFactors(JSON.parse(localStorage.getItem(SCORE_FACTORS_CACHE_KEY) || '[]'));
+} catch (e) { }
+
+async function syncScoreFactors(force = false) {
+    if (!window.ApiService?.getScoreFactors || !localStorage.getItem('auth_token')) return false;
+    if (!force && Date.now() - scoreFactorsLoadedAt < 60000) return false;
+    scoreFactorsLoadedAt = Date.now();
+
+    try {
+        const response = await window.ApiService.getScoreFactors();
+        const data = response?.data?.data ?? response?.data;
+        const rows = Array.isArray(data) ? data : Object.values(data || {}).flat();
+        if (!rows.length) return false;
+
+        setScoreFactors(rows);
+        localStorage.setItem(SCORE_FACTORS_CACHE_KEY, JSON.stringify(rows));
+        window.renderScoreMultipliers?.();
+        return true;
+    } catch (error) {
+        console.warn('[Score] Không tải được hệ số, dùng giá trị đang có:', error?.response?.status || error?.message);
+        return false;
+    }
+}
+window.syncScoreFactors = syncScoreFactors;
+
+window.addEventListener('load', () => syncScoreFactors());
+window.addEventListener('focus', () => syncScoreFactors());
+
+// Phải khớp với cờ mà submitScoreToServer (global.js) gửi lên
+function getScoreModifiers() {
+    const on = (name) => localStorage.getItem(name) === 'true';
+    return {
+        is_relax_mode: on('relaxModeEnabled'),
+        is_bot_assist: on('botAssistEnabled'),
+        is_invert_controls: typeof invertControlsEnabled !== 'undefined' && !!invertControlsEnabled,
+        // Tính theo công tắc (mặc định BẬT, như settings.js), không cần đã hồi sinh
+        is_last_chance: localStorage.getItem('lastChanceEnabled') !== 'false'
+    };
+}
+
+// [hệ số, có xếp hạng] theo key, vd 'modifier:last_chance'
+window.getScoreFactor = (key) => scoreFactors[key];
+window.getScoreModifiers = getScoreModifiers;
+
+// Trả về null nếu lượt chơi không được xếp hạng
+function getScoreBreakdown(rawScore, { customSpeed = 1, isEndless = false, modifiers = getScoreModifiers() } = {}) {
+    const keys = [`game_mode:${window.rhythmScoreMode || 'hopper'}`, `difficulty:${getScoreMode()}`];
+    Object.keys(MODIFIER_FACTORS).forEach(field => {
+        if (modifiers[field]) keys.push(MODIFIER_FACTORS[field]);
+    });
+
+    let multiplier = 1;
+    for (const key of keys) {
+        const [value, ranked] = scoreFactors[key];
+        if (!ranked) return null;
+        multiplier *= value;
+    }
+    multiplier *= 1 + ((isEndless ? 1 : customSpeed) - 1) / 2;
+
+    // +1e-6 để bù sai số số thực trước khi làm tròn half-up như backend
+    const finalScore = Math.round(rawScore * multiplier + 1e-6);
+    return { rawScore, multiplier, finalScore };
+}
+
+function calculateFinalScore(rawScore, options) {
+    return getScoreBreakdown(rawScore, options)?.finalScore ?? null;
+}
+window.calculateFinalScore = calculateFinalScore;
+
+// --- Màn kết quả: điểm gốc -> tổng hệ số -> điểm cuối ---
+let scoreBreakdownTimers = [];
+
+function hideScoreBreakdown() {
+    scoreBreakdownTimers.forEach(clearTimeout);
+    scoreBreakdownTimers = [];
+    document.getElementById('score-breakdown')?.remove();
+}
+window.hideScoreBreakdown = hideScoreBreakdown;
+
+function showScoreBreakdown(scoreEl, rawScore, options) {
+    hideScoreBreakdown();
+    const result = getScoreBreakdown(rawScore, options);
+    if (!result || !scoreEl) return;
+
+    const vi = typeof activeLang !== 'undefined' && activeLang === 'vi';
+    const box = document.createElement('div');
+    box.id = 'score-breakdown';
+    box.className = 'w-full text-center text-xs font-orbitron text-gray-300 space-y-1';
+    scoreEl.insertAdjacentElement('afterend', box);
+
+    const addLine = (text) => {
+        const line = document.createElement('div');
+        line.textContent = text;
+        box.appendChild(line);
+    };
+    addLine(`${vi ? 'Điểm gốc' : 'Base score'}: ${formatScoreDisplay(result.rawScore)}`);
+
+    scoreBreakdownTimers = [
+        setTimeout(() => addLine(`${vi ? 'Tổng hệ số' : 'Total multiplier'}: x${Number(result.multiplier.toFixed(4))}`), 500),
+        setTimeout(() => {
+            addLine(vi ? 'Điểm cuối cùng' : 'Final score');
+            scoreEl.textContent = formatScoreDisplay(result.finalScore);
+        }, 1100)
+    ];
+}
+window.showScoreBreakdown = showScoreBreakdown;
+
+async function saveBestScore(songIndex, score, isPassed = false, scoreOptions = {}) {
     const gameMode = window.rhythmScoreMode || 'hopper';
     const recordKey = getScoreRecordKey(songIndex, gameMode);
     const cacheKey = getScoreCacheKey(songIndex);
@@ -152,26 +303,11 @@ async function saveBestScore(songIndex, score, isPassed = false) {
 
     let oldRecord = null;
     try {
-        const transaction = db.transaction(STORE_NAME, "readonly");
-        const store = transaction.objectStore(STORE_NAME);
-        const req = store.get(recordKey);
-        oldRecord = await new Promise((resolve) => {
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
-        });
+        oldRecord = await readScoreRecord(db, recordKey);
     } catch (e) { }
 
-    let updatedRecord = {
-        songIndex: recordKey,
-        easyScore: oldRecord && oldRecord.easyScore !== undefined ? oldRecord.easyScore : btoa("0"),
-        score: oldRecord && oldRecord.score !== undefined ? oldRecord.score : btoa("0"),
-        rageScore: oldRecord && oldRecord.rageScore !== undefined ? oldRecord.rageScore : btoa("0"),
-        asianScore: oldRecord && oldRecord.asianScore !== undefined ? oldRecord.asianScore : btoa("0"),
-        isEasyModePassed: oldRecord && oldRecord.isEasyModePassed ? true : false,
-        isNormalModePassed: oldRecord && oldRecord.isNormalModePassed ? true : false,
-        isRageModePassed: oldRecord && oldRecord.isRageModePassed ? true : false,
-        isAsianModePassed: oldRecord && oldRecord.isAsianModePassed ? true : false,
-    };
+    // Giữ nguyên các trường cũ trên thiết bị (easyScore, rageScore...), chỉ cập nhật `score`
+    const updatedRecord = { ...oldRecord, songIndex: recordKey };
 
     const targetSong = gameMode === 'hopper' && ((typeof activePlaylist !== 'undefined' && activePlaylist[songIndex]) ||
         (typeof playlist !== 'undefined' && playlist[songIndex]));
@@ -199,17 +335,10 @@ async function saveBestScore(songIndex, score, isPassed = false) {
         if (targetSong) targetSong.is_passed = true;
     }
 
-    let propName = 'score';
-    if (mode === 'easy') propName = 'easyScore';
-    else if (mode === 'asian') propName = 'asianScore';
-    else if (mode === 'hard') propName = 'rageScore';
-
-    let currentVal = 0;
-    if (oldRecord && oldRecord[propName]) {
-        try { currentVal = parseInt(atob(oldRecord[propName])) || 0; } catch (e) { }
-    }
-    if (score > currentVal) {
-        updatedRecord[propName] = btoa(score.toString());
+    const currentVal = decodeScore(oldRecord?.score);
+    const finalScore = calculateFinalScore(score, scoreOptions) ?? 0;
+    if (finalScore > currentVal) {
+        updatedRecord.score = btoa(finalScore.toString());
     }
 
     try {
@@ -217,7 +346,7 @@ async function saveBestScore(songIndex, score, isPassed = false) {
         const store = transaction.objectStore(STORE_NAME);
         store.put(updatedRecord);
 
-        cachedBestScores[cacheKey] = Math.max(currentVal, score);
+        cachedBestScores[cacheKey] = Math.max(currentVal, finalScore);
         // Trả về hàm hoàn tác, dùng khi điểm bị từ chối vì nghi gian lận
         return () => {
             const revertStore = db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME);
@@ -231,6 +360,27 @@ async function saveBestScore(songIndex, score, isPassed = false) {
     }
 }
 window.saveBestScore = saveBestScore;
+
+/**
+ * Ghi đè kỷ lục local bằng điểm backend trả về sau khi gửi điểm.
+ * Backend đã nhân hệ số (độ khó, modifier, tốc độ) và cộng thưởng, client không tự tính lại.
+ */
+async function applyServerScore(songIndex, serverScore) {
+    const value = parseInt(serverScore, 10);
+    if (!(value > 0)) return false;
+
+    const gameMode = window.rhythmScoreMode || 'hopper';
+    const recordKey = getScoreRecordKey(songIndex, gameMode);
+    const cacheKey = getScoreCacheKey(songIndex);
+    const db = await initDB();
+    const record = await readScoreRecord(db, recordKey);
+
+    db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME)
+        .put({ ...record, songIndex: recordKey, score: btoa(value.toString()) });
+    cachedBestScores[cacheKey] = value;
+    return true;
+}
+window.applyServerScore = applyServerScore;
 
 // ============================================================
 //  SCORE CALCULATION ENGINE (ZERO-ALLOCATION)
@@ -348,6 +498,11 @@ window.ScoreManagement = Object.freeze({
     cachedBestScores,
     renderBestScoreUI,
     saveBestScore,
+    applyServerScore,
+    setScoreFactors,
+    calculateFinalScore,
+    showScoreBreakdown,
+    hideScoreBreakdown,
     calculateComboPoints,
     calculateSingleHit,
     calculateDashProgressPoints,

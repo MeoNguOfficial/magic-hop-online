@@ -248,27 +248,15 @@ async function syncServerDataToLocal(userId) {
                 if (songIndex !== -1) {
                     if (!mergedScores[songIndex]) {
                         mergedScores[songIndex] = {
-                            easyScore: 0, easyPassed: false,
                             normalScore: 0, normalPassed: false,
-                            rageScore: 0, ragePassed: false,
-                            asianScore: 0, asianPassed: false
                         };
                     }
 
-                    const easyVal = parseInt(s.easy_mode_score, 10) || 0;
-                    const normVal = s.game_mode ? 0 : (parseInt(s.score, 10) || 0);
-                    const hardVal = parseInt(s.hard_mode_score ?? s.rage_score, 10) || 0;
-                    const asianVal = parseInt(s.asian_mode_score, 10) || 0;
+                    const normVal = fromServerScore(s.score);
 
-                    if (easyVal > mergedScores[songIndex].easyScore) mergedScores[songIndex].easyScore = easyVal;
                     if (normVal > mergedScores[songIndex].normalScore) mergedScores[songIndex].normalScore = normVal;
-                    if (hardVal > mergedScores[songIndex].rageScore) mergedScores[songIndex].rageScore = hardVal;
-                    if (asianVal > mergedScores[songIndex].asianScore) mergedScores[songIndex].asianScore = asianVal;
 
-                    if (s.is_easy_mode_passed) mergedScores[songIndex].easyPassed = true;
-                    if (s.is_normal_mode_passed ?? s.is_normal_passed ?? s.is_passed) mergedScores[songIndex].normalPassed = true;
-                    if (s.is_hard_mode_passed ?? s.is_rage_mode_passed) mergedScores[songIndex].ragePassed = true;
-                    if (s.is_asian_mode_passed) mergedScores[songIndex].asianPassed = true;
+                    if (s.is_normal_mode_passed) mergedScores[songIndex].normalPassed = true;
                 }
             }
         });
@@ -279,24 +267,14 @@ async function syncServerDataToLocal(userId) {
             const req = store.get(songIdx);
             req.onsuccess = () => {
                 const record = req.result || { songIndex: songIdx };
-                if (ms.easyScore > 0) record.easyScore = btoa(ms.easyScore.toString());
                 if (ms.normalScore > 0) record.score = btoa(ms.normalScore.toString());
-                if (ms.rageScore > 0) record.rageScore = btoa(ms.rageScore.toString());
-                if (ms.asianScore > 0) record.asianScore = btoa(ms.asianScore.toString());
-                if (ms.easyPassed) record.isEasyModePassed = true;
                 if (ms.normalPassed) record.isNormalModePassed = true;
-                if (ms.ragePassed) record.isRageModePassed = true;
-                if (ms.asianPassed) record.isAsianModePassed = true;
                 store.put(record);
             };
 
             if (typeof playlist !== 'undefined' && playlist[songIdx]) {
                 const targetSong = playlist[songIdx];
-                if (ms.easyPassed) targetSong.is_easy_mode_passed = true;
-                if (ms.normalPassed) targetSong.is_normal_mode_passed = true;
-                if (ms.ragePassed) targetSong.is_hard_mode_passed = true;
-                if (ms.asianPassed) targetSong.is_asian_mode_passed = true;
-                if (ms.easyPassed || ms.normalPassed || ms.ragePassed || ms.asianPassed) targetSong.is_passed = true;
+                if (ms.normalPassed) targetSong.is_normal_mode_passed = targetSong.is_passed = true;
             }
         });
     } catch (e) {
@@ -1384,27 +1362,15 @@ function renderLoggedOutState(canGoBack = false, previousSession = null, prefill
                                         if (songIndex !== -1) {
                                             if (!mergedScores[songIndex]) {
                                                 mergedScores[songIndex] = {
-                                                    easyScore: 0, easyPassed: false,
                                                     normalScore: 0, normalPassed: false,
-                                                    rageScore: 0, ragePassed: false,
-                                                    asianScore: 0, asianPassed: false
                                                 };
                                             }
 
-                                            const easyVal = parseInt(s.easy_mode_score, 10) || 0;
-                                            const normVal = s.game_mode ? 0 : (parseInt(s.score, 10) || 0);
-                                            const hardVal = parseInt(s.hard_mode_score ?? s.rage_score, 10) || 0;
-                                            const asianVal = parseInt(s.asian_mode_score, 10) || 0;
+                                            const normVal = fromServerScore(s.score);
 
-                                            if (easyVal > mergedScores[songIndex].easyScore) mergedScores[songIndex].easyScore = easyVal;
                                             if (normVal > mergedScores[songIndex].normalScore) mergedScores[songIndex].normalScore = normVal;
-                                            if (hardVal > mergedScores[songIndex].rageScore) mergedScores[songIndex].rageScore = hardVal;
-                                            if (asianVal > mergedScores[songIndex].asianScore) mergedScores[songIndex].asianScore = asianVal;
 
-                                            if (s.is_easy_mode_passed) mergedScores[songIndex].easyPassed = true;
-                                            if (s.is_normal_mode_passed ?? s.is_normal_passed ?? s.is_passed) mergedScores[songIndex].normalPassed = true;
-                                            if (s.is_hard_mode_passed ?? s.is_rage_mode_passed) mergedScores[songIndex].ragePassed = true;
-                                            if (s.is_asian_mode_passed) mergedScores[songIndex].asianPassed = true;
+                                            if (s.is_normal_mode_passed) mergedScores[songIndex].normalPassed = true;
                                         }
                                     }
                                 });
@@ -1417,25 +1383,15 @@ function renderLoggedOutState(canGoBack = false, previousSession = null, prefill
                                     req.onsuccess = () => {
                                         const existing = req.result || { songIndex: songIdx };
                                         
-                                        if (ms.easyPassed) existing.isEasyModePassed = true;
                                         if (ms.normalPassed) existing.isNormalModePassed = true;
-                                        if (ms.ragePassed) existing.isRageModePassed = true;
-                                        if (ms.asianPassed) existing.isAsianModePassed = true;
 
-                                        if (ms.easyScore > 0) existing.easyScore = btoa(ms.easyScore.toString());
                                         if (ms.normalScore > 0) existing.score = btoa(ms.normalScore.toString());
-                                        if (ms.rageScore > 0) existing.rageScore = btoa(ms.rageScore.toString());
-                                        if (ms.asianScore > 0) existing.asianScore = btoa(ms.asianScore.toString());
 
                                         store.put(existing);
 
                                         if (typeof playlist !== 'undefined' && playlist[songIdx]) {
                                             const targetSong = playlist[songIdx];
-                                            if (ms.easyPassed) targetSong.is_easy_mode_passed = true;
-                                            if (ms.normalPassed) targetSong.is_normal_mode_passed = true;
-                                            if (ms.ragePassed) targetSong.is_hard_mode_passed = true;
-                                            if (ms.asianPassed) targetSong.is_asian_mode_passed = true;
-                                            if (ms.easyPassed || ms.normalPassed || ms.ragePassed || ms.asianPassed) targetSong.is_passed = true;
+                                            if (ms.normalPassed) targetSong.is_normal_mode_passed = targetSong.is_passed = true;
                                         }
                                     };
                                 });
@@ -1687,4 +1643,3 @@ function renderResetPasswordState(prefillEmail = "", prefillToken = "") {
 
     if (typeof applyTranslations === 'function') applyTranslations();
 }
-

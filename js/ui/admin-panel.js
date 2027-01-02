@@ -2242,6 +2242,27 @@ function renderAdminScoresSkeleton() {
     }
 }
 
+// Nhãn modification của kỷ lục (bản ghi cũ có modification = null)
+function renderAdminModification(modification) {
+    if (!modification) return '';
+    const difficulties = {
+        easy: ['Dễ', 'text-green-400'],
+        normal: ['Thường', 'text-cyan-300'],
+        hard: ['Khó', 'text-orange-400'],
+        asian: ['Asian', 'text-red-400']
+    };
+    const tags = [];
+    if (difficulties[modification.difficulty]) tags.push(difficulties[modification.difficulty]);
+    if (modification.invert_controls) tags.push(['Đảo ĐK', 'text-purple-400']);
+    if (modification.last_chance) tags.push(['Last Chance', 'text-yellow-300']);
+    if (modification.no_fail) tags.push(['No Fail', 'text-gray-300']);
+    const speed = Number(modification.custom_speed);
+    if (speed > 1) tags.push([`Tốc độ x${speed}`, 'text-pink-400']);
+
+    return `<div class="flex flex-wrap gap-1 mt-1">${tags.map(([text, color]) =>
+        `<span class="px-1.5 rounded border border-white/10 bg-black/40 text-[9px] ${color}">${text}</span>`).join('')}</div>`;
+}
+
 function renderAdminScoresTable() {
     const tbody = document.getElementById('admin-score-table-body');
     if (!tbody) return;
@@ -2264,7 +2285,7 @@ function renderAdminScoresTable() {
 
         const scoreDisplay = `<span class="text-pink-400 font-bold">${formatScoreDisplay(s.score ?? 0)}</span>`;
 
-        tbody.innerHTML += `<tr class="hover:bg-cyan-950/20 transition-colors"><td class="py-3 px-2 text-cyan-400 font-bold w-12">#${absoluteIndex + 1}</td><td class="py-3 px-2 font-bold text-white">${s.user?.realname || s.user?.username || 'Unknown'}</td><td class="py-3 px-2 text-right font-orbitron font-bold">${scoreDisplay}</td><td class="py-3 px-2 text-right text-xs text-gray-500">${new Date(s.created_at).toLocaleDateString()}</td><td class="py-3 px-2 text-right"><button class="text-red-400 hover:text-red-300 btn-delete-score" data-id="${s.id}" title="Delete"><svg class="w-4 h-4 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button></td></tr>`;
+        tbody.innerHTML += `<tr class="hover:bg-cyan-950/20 transition-colors"><td class="py-3 px-2 text-cyan-400 font-bold w-12">#${absoluteIndex + 1}</td><td class="py-3 px-2 font-bold text-white">${window.escapeHtml ? window.escapeHtml(s.user?.realname || s.user?.username || 'Unknown') : (s.user?.realname || s.user?.username || 'Unknown')}${renderAdminModification(s.modification)}</td><td class="py-3 px-2 text-right font-orbitron font-bold">${scoreDisplay}</td><td class="py-3 px-2 text-right text-xs text-gray-500">${new Date(s.created_at).toLocaleDateString()}</td><td class="py-3 px-2 text-right"><button class="text-red-400 hover:text-red-300 btn-delete-score" data-id="${s.id}" title="Delete"><svg class="w-4 h-4 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button></td></tr>`;
     });
 
     document.querySelectorAll('.btn-delete-score').forEach(btn => {

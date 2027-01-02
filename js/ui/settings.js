@@ -103,7 +103,8 @@ const VALID_LOCAL_STORAGE_KEYS = new Set([
     'adminSidebarCollapsed',
     'MeoTNDevModeExp',
     'music_cache_metadata',
-    'perfModeBackup'
+    'perfModeBackup',
+    'scoreFactorsCache' // hệ số điểm lưu cho khách / offline (score_management.js)
 ]);
 
 /**
@@ -1194,7 +1195,106 @@ function updateMutuallyExclusiveExtensions() {
     }
 }
 
+// --- HỆ SỐ ĐIỂM TRÊN TRANG CÀI ĐẶT (dữ liệu lấy từ score_management.js) ---
+const SCORE_CHIP_STYLE = 'display:inline-flex;align-self:flex-start;width:fit-content;margin-top:6px;padding:2px 8px;' +
+    'border-radius:6px;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.35);' +
+    'font-size:10px;font-weight:700;line-height:1.5;color:#fde047;';
+
+// Gắn thẻ con vào cột tên + mô tả của thẻ công tắc
+function setScoreChip(containerId, text) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    let chip = container.querySelector('.score-factor-badge');
+    if (!chip) {
+        const textColumn = Array.from(container.children).find(el => !el.querySelector('input') && el.textContent.trim()) || container;
+        chip = document.createElement('div');
+        chip.className = 'score-factor-badge font-orbitron';
+        chip.style.cssText = SCORE_CHIP_STYLE;
+        textColumn.appendChild(chip);
+    }
+    chip.textContent = text;
+}
+
+function renderScoreMultipliers() {
+    if (typeof window.getScoreFactor !== 'function') return;
+
+    const vi = typeof activeLang !== 'undefined' && activeLang === 'vi';
+    const modifiers = window.getScoreModifiers();
+    const format = (value) => `x${Number(value.toFixed(4))}`;
+    const unranked = vi ? 'Không xếp hạng' : 'Unranked';
+    const label = vi ? 'Hệ số' : 'Multiplier';
+
+    // 1. Thẻ con trong từng công tắc
+    [
+        ['relax-mode-container', 'relax:relax_mode'],
+        ['bot-assist-container', 'modifier:bot_assist'],
+        ['invert-controls-container', 'modifier:invert_controls'],
+        ['last-chance-container', 'modifier:last_chance'],
+        ['easy-mode-container', 'difficulty:easy'],
+        ['normal-mode-container', 'difficulty:normal'],
+        ['hard-mode-container', 'difficulty:hard'],
+        ['asian-mode-container', 'difficulty:asian']
+    ].forEach(([containerId, key]) => {
+        const [value, ranked] = window.getScoreFactor(key);
+        setScoreChip(containerId, ranked ? `${label} ${format(value)}` : unranked);
+    });
+
+    // 2. Thẻ tổng hệ số, làm nổi độ khó đang chọn
+    const anchor = document.getElementById('last-chance-container');
+    if (!anchor) return;
+    let total = document.getElementById('score-multiplier-total');
+    if (!total) {
+        total = document.createElement('div');
+        total.id = 'score-multiplier-total';
+        total.className = 'w-full font-orbitron';
+        total.style.cssText = 'margin-top:10px;padding:12px;border-radius:12px;border:1px solid rgba(253,224,71,0.35);background:rgba(0,0,0,0.35);';
+        anchor.insertAdjacentElement('afterend', total);
+    }
+    total.textContent = '';
+
+    const addBox = (parent, text, css) => {
+        const box = document.createElement('div');
+        box.textContent = text;
+        box.style.cssText = css;
+        parent.appendChild(box);
+        return box;
+    };
+    addBox(total, vi ? 'Hệ số nhận được' : 'Score multiplier', 'font-size:11px;font-weight:700;color:#fde047;margin-bottom:8px;');
+
+    const activeKeys = [
+        modifiers.is_relax_mode && 'relax:relax_mode',
+        modifiers.is_bot_assist && 'modifier:bot_assist',
+        modifiers.is_invert_controls && 'modifier:invert_controls',
+        modifiers.is_last_chance && 'modifier:last_chance'
+    ].filter(Boolean);
+
+    if (activeKeys.some(key => !window.getScoreFactor(key)[1])) {
+        addBox(total, unranked, 'font-size:12px;color:#9ca3af;');
+        return;
+    }
+
+    const base = activeKeys.reduce((product, key) => product * window.getScoreFactor(key)[0],
+        window.getScoreFactor('game_mode:hopper')[0]);
+    const current = typeof getScoreMode === 'function' ? getScoreMode() : 'normal';
+    const grid = addBox(total, '', 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;');
+
+    [['easy', vi ? 'Dễ' : 'Easy'], ['normal', vi ? 'Thường' : 'Normal'], ['hard', vi ? 'Khó' : 'Hard'], ['asian', 'Asian']]
+        .forEach(([key, name]) => {
+            const selected = key === current;
+            const cell = addBox(grid, '', 'text-align:center;padding:6px 2px;border-radius:8px;border:1px solid ' +
+                (selected ? '#fde047;background:rgba(253,224,71,0.15);' : 'rgba(255,255,255,0.12);'));
+            addBox(cell, name, 'font-size:10px;color:#9ca3af;');
+            addBox(cell, format(base * window.getScoreFactor(`difficulty:${key}`)[0]),
+                `font-size:14px;font-weight:800;color:${selected ? '#fde047' : '#e5e7eb'};`);
+        });
+}
+window.renderScoreMultipliers = renderScoreMultipliers;
+
 function syncExtensionHighlights() {
+    renderScoreMultipliers();
+    window.syncScoreFactors?.();
+
     const tRelax = document.getElementById('toggle-relax-mode');
     const cRelax = document.getElementById('relax-mode-container');
     if (cRelax && tRelax) {
@@ -2760,7 +2860,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         try {
                             // 1. Xóa store highScores trong IndexedDB
                             await new Promise((resolve, reject) => {
-                                const request = indexedDB.open('MagicHopDB', 2);
+                                const request = indexedDB.open('MagicHopDB'); // không ghi version: mở bản hiện có, tránh VersionError
                                 request.onsuccess = (e) => {
                                     const db = e.target.result;
                                     if (db.objectStoreNames.contains('highScores')) {
@@ -2786,7 +2886,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             }
                             keysToRemove.forEach(k => localStorage.removeItem(k));
 
-                            // 3. Reset UI bestScoreLabel nếu đang hiển thị
+                            // 3. Xóa cache trong RAM và reset UI bestScoreLabel
+                            if (window.cachedBestScores) Object.keys(window.cachedBestScores).forEach(k => delete window.cachedBestScores[k]);
                             const bestScoreLabelEl = document.getElementById('best-score-label');
                             if (bestScoreLabelEl) bestScoreLabelEl.innerText = '0';
 
